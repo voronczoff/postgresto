@@ -84,6 +84,8 @@ CREATE OR REPLACE FUNCTION postgresto.manage_update_timestamp(
 RETURNS jsonb
 LANGUAGE plpgsql
 VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
 AS $function$
 DECLARE
   v_schema text := btrim(p_schema);
@@ -124,3 +126,7 @@ BEGIN
   RETURN postgresto.manage_update_timestamp(v_schema, p_table);
 END;
 $function$;
+
+REVOKE ALL ON FUNCTION postgresto.manage_update_timestamp(text, text, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION postgresto.manage_update_timestamp(text, text, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION postgresto.manage_update_timestamp(text, text, boolean) TO postgres;

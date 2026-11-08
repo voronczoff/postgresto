@@ -18,7 +18,6 @@ Two namespaces:
 | `/data/{schema}/{table}` | List |
 | `/data/{schema}/{table}/record/{id}` | Record page |
 | `/data/{schema}/{table}_history` | Standard list for the table's history snapshots |
-| `/data/{schema}/{table}/feed` | Feed |
 | `/data/{schema}/{table}/columns` | Column selector |
 | `/data/{schema}/{table}/stats` | Field stats |
 | `/data/{schema}/{table}/fullscreen` | Fullscreen list |
@@ -41,7 +40,7 @@ Views are projections, not separate resources. Same path; differ by `?view=`:
 | `/data/{schema}/{table}?view=demo_tree` | Named saved view |
 | `/data/{schema}/{table}?view=Default` | Explicit Default when bare URL means another linked view |
 
-Record and feed pages stay under the source table path. History uses the companion `{table}_history` table as a standard list.
+Record pages stay under the source table path. History uses the companion `{table}_history` table as a standard list.
 
 ### Menu leaves vs URL
 
@@ -65,10 +64,10 @@ Non-data screens (settings, tools, search, …):
 | `/pages/server_info` | Server info (General, DBMS, Auth, Client) |
 | `/pages/dbinfo` | Redirects to `/pages/server_info` |
 | `/pages/decoder` | Decoder |
+| `/pages/network_tools` | Network tools (Diagnostics, DNS, Addressing, Bandwidth) |
 | `/pages/json-editor` | JSON Editor |
 | `/pages/json-viewer` | JSON Viewer (fullscreen) |
 | `/pages/globalsearch` | Global search |
-| `/pages/notifications` | Notifications |
 | `/pages/about` | About |
 | `/pages/profile` | Profile |
 
@@ -81,7 +80,7 @@ Menu **path-link** views (`/settings`, `decoder`, …) normalize to `/pages/…`
 Flat bookmarks still work and replace-redirect:
 
 - `/{table}` → `/data/{schema}/{table}`
-- `/{table}/record/{id}` (and feed / columns / stats / fullscreen) → under `/data/…`
+- `/{table}/record/{id}` (and columns / stats / fullscreen) → under `/data/…`
 - `/{page}` for known app pages → `/pages/{page}`
 
 ## Query params (common)

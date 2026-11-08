@@ -21,6 +21,9 @@ CREATE OR REPLACE FUNCTION postgresto.create_document_table(
 )
 RETURNS jsonb
 LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
 AS $function$
 DECLARE
   v_schema text := btrim(COALESCE(p_schema, 'postgresto'));
@@ -151,3 +154,7 @@ BEGIN
   );
 END;
 $function$;
+
+REVOKE ALL ON FUNCTION postgresto.create_document_table(text, boolean, boolean, text, boolean, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION postgresto.create_document_table(text, boolean, boolean, text, boolean, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION postgresto.create_document_table(text, boolean, boolean, text, boolean, boolean) TO postgres;

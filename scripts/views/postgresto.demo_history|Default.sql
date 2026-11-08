@@ -9,205 +9,185 @@ VALUES (
     "table": "demo_history",
     "schema": "postgresto",
     "columns": {
-      "id": {
-        "path": "id",
+      "What": {
+        "path": "jsondata->>$operationType",
         "type": "text",
-        "locked": true,
-        "visible": false,
-        "orderList": 4
+        "visible": true,
+        "orderList": 2
+      },
+      "When": {
+        "path": "jsondata->>$transactionDate",
+        "type": "datetime",
+        "visible": true,
+        "orderList": 1
       },
       "char": {
         "path": "jsondata->>char",
         "type": "text",
-        "orderList": 18
+        "visible": true,
+        "orderList": 5
       },
       "date": {
         "path": "jsondata->>date",
         "type": "date",
-        "orderList": 7
+        "visible": true,
+        "orderList": 16
+      },
+      "json": {
+        "path": "jsondata->>json",
+        "type": "text",
+        "visible": true,
+        "orderList": 27
       },
       "real": {
-        "path": "jsondata->real",
+        "path": "jsondata->>real",
         "type": "number",
-        "orderList": 31
+        "visible": true,
+        "orderList": 13
       },
       "text": {
         "path": "jsondata->>text",
         "type": "text",
-        "orderList": 14
+        "visible": true,
+        "orderList": 7
       },
       "time": {
         "path": "jsondata->>time",
         "type": "text",
-        "orderList": 33
+        "visible": true,
+        "orderList": 17
       },
       "uuid": {
         "path": "jsondata->>uuid",
         "type": "text",
-        "orderList": 38
+        "visible": true,
+        "orderList": 21
       },
       "bytea": {
         "path": "jsondata->>bytea",
         "type": "text",
-        "orderList": 17
+        "visible": true,
+        "orderList": 22
       },
-      "level": {
-        "path": "jsondata->level",
-        "type": "number",
-        "orderList": 11
+      "jsonb": {
+        "path": "jsondata->>jsonb",
+        "type": "text",
+        "visible": true,
+        "orderList": 29
       },
       "money": {
         "path": "jsondata->>money",
-        "type": "text",
-        "orderList": 28
-      },
-      "token": {
-        "path": "jsondata->>token",
-        "type": "text",
-        "orderList": 15
+        "type": "number",
+        "visible": true,
+        "orderList": 8
       },
       "bigint": {
-        "path": "jsondata->bigint",
+        "path": "jsondata->>bigint",
         "type": "number",
-        "orderList": 16
-      },
-      "json n": {
-        "path": "jsondata->json->n",
-        "type": "number",
-        "orderList": 10
-      },
-      "number": {
-        "path": "jsondata->number",
-        "type": "number",
-        "orderList": 12
+        "visible": true,
+        "orderList": 11
       },
       "parent": {
         "path": "jsondata->>parent",
         "type": "text",
-        "orderList": 30
-      },
-      "status": {
-        "path": "jsondata->>status",
-        "type": "text",
-        "orderList": 13
+        "visible": true,
+        "orderList": 4
       },
       "boolean": {
-        "path": "jsondata->boolean",
+        "path": "jsondata->>boolean",
         "type": "boolean",
-        "orderList": 5,
-        "searchable": false
+        "visible": true,
+        "orderList": 15
       },
       "integer": {
-        "path": "jsondata->integer",
+        "path": "jsondata->>integer",
         "type": "number",
-        "orderList": 22
-      },
-      "jsonb n": {
-        "path": "jsondata->jsonb->n",
-        "type": "number",
-        "orderList": 25
+        "visible": true,
+        "orderList": 9
       },
       "numeric": {
-        "path": "jsondata->numeric",
+        "path": "jsondata->>numeric",
         "type": "number",
-        "orderList": 29
+        "visible": true,
+        "orderList": 12
       },
       "varchar": {
         "path": "jsondata->>varchar",
         "type": "text",
-        "orderList": 39
-      },
-      "category": {
-        "path": "jsondata->>category",
-        "type": "text",
+        "visible": true,
         "orderList": 6
-      },
-      "datetime": {
-        "path": "jsondata->>datetime",
-        "type": "datetime",
-        "orderList": 8
       },
       "interval": {
         "path": "jsondata->>interval",
         "type": "text",
-        "orderList": 23
+        "visible": true,
+        "orderList": 20
       },
       "smallint": {
-        "path": "jsondata->smallint",
+        "path": "jsondata->>smallint",
         "type": "number",
-        "orderList": 32
+        "visible": true,
+        "orderList": 10
+      },
+      "json text": {
+        "path": "jsondata->>json text",
+        "type": "text",
+        "visible": true,
+        "orderList": 28
       },
       "record_id": {
         "path": "jsondata->>id",
         "type": "text",
-        "locked": true,
         "visible": true,
         "orderList": 3
       },
       "timestamp": {
         "path": "jsondata->>timestamp",
         "type": "datetime",
-        "orderList": 34
+        "visible": true,
+        "orderList": 18
       },
       "created at": {
-        "path": "jsondata->>created_at",
+        "path": "jsondata->>created at",
         "type": "datetime",
-        "orderList": 19
-      },
-      "created by": {
-        "path": "jsondata->>created_by",
-        "type": "text",
-        "orderList": 20
-      },
-      "json group": {
-        "path": "jsondata->json->group",
-        "type": "number",
+        "visible": true,
         "orderList": 24
       },
-      "json label": {
-        "path": "jsondata->json->>label",
+      "created by": {
+        "path": "jsondata->>created by",
         "type": "text",
-        "orderList": 9
+        "visible": true,
+        "orderList": 23
       },
-      "jsonb rank": {
-        "path": "jsondata->jsonb->rank",
-        "type": "number",
-        "orderList": 26
+      "jsonb text": {
+        "path": "jsondata->>jsonb text",
+        "type": "text",
+        "visible": true,
+        "orderList": 30
       },
       "updated at": {
-        "path": "jsondata->>updated_at",
+        "path": "jsondata->>updated at",
         "type": "datetime",
-        "orderList": 36
+        "visible": true,
+        "orderList": 25
       },
       "updated by": {
-        "path": "jsondata->>updated_by",
+        "path": "jsondata->>updated by",
         "type": "text",
-        "orderList": 37
+        "visible": true,
+        "orderList": 26
       },
       "timestamptz": {
         "path": "jsondata->>timestamptz",
         "type": "datetime",
-        "orderList": 35
-      },
-      "jsonb region": {
-        "path": "jsondata->jsonb->>region",
-        "type": "text",
-        "orderList": 27
-      },
-      "$operation Type": {
-        "path": "jsondata->>$operationType",
-        "type": "text",
-        "orderList": 2
+        "visible": true,
+        "orderList": 19
       },
       "double precision": {
-        "path": "jsondata->double_precision",
+        "path": "jsondata->>double precision",
         "type": "number",
-        "orderList": 21
-      },
-      "$transaction Date": {
-        "path": "jsondata->>$transactionDate",
-        "type": "datetime",
-        "orderList": 1
+        "visible": true,
+        "orderList": 14
       }
     },
     "sorting": [
@@ -215,9 +195,7 @@ VALUES (
         "field": "jsondata->>$transactionDate",
         "order": "desc"
       }
-    ],
-    "rowcount": true,
-    "selector": true
+    ]
   }
   $json$::jsonb
 )

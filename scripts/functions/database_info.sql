@@ -409,12 +409,9 @@ SELECT jsonb_build_object(
   'settings', (
     SELECT coalesce(jsonb_agg(row_to_json(rows) ORDER BY rows.name), '[]'::jsonb)
     FROM (
-      SELECT * FROM (
-        SELECT *
-        FROM pg_settings
-      ) source_rows
+      SELECT *
+      FROM pg_settings
       ORDER BY name
-      LIMIT greatest(coalesce(p_limit, 100), 1)
     ) rows
   ),
   'indexes', (

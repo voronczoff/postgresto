@@ -108,6 +108,8 @@ CREATE OR REPLACE FUNCTION postgresto.manage_search_table(
 RETURNS jsonb
 LANGUAGE plpgsql
 VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
 AS $function$
 DECLARE
   v_schema text := btrim(p_schema);
@@ -127,13 +129,13 @@ BEGIN
 
   IF p_enabled IS TRUE THEN
     -- Ensure allowlist entry so search_log_changes and search_refresh include the table.
-    INSERT INTO postgresto.config (id, jsondata)
+    INSERT INTO postgresto.config AS current_config (id, jsondata)
     VALUES ('index', jsonb_build_object('index', jsonb_build_object(v_full_name, true)))
     ON CONFLICT (id) DO UPDATE
     SET jsondata = jsonb_set(
-      COALESCE(jsondata, '{}'::jsonb),
+      COALESCE(current_config.jsondata, '{}'::jsonb),
       '{index}',
-      COALESCE(jsondata -> 'index', '{}'::jsonb) || jsonb_build_object(v_full_name, true),
+      COALESCE(current_config.jsondata -> 'index', '{}'::jsonb) || jsonb_build_object(v_full_name, true),
       true
     );
 
@@ -156,3 +158,7 @@ BEGIN
   RETURN postgresto.manage_search_table(v_schema, p_table);
 END;
 $function$;
+
+REVOKE ALL ON FUNCTION postgresto.manage_search_table(text, text, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION postgresto.manage_search_table(text, text, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION postgresto.manage_search_table(text, text, boolean) TO postgres;

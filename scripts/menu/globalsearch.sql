@@ -9,7 +9,7 @@ VALUES (
     "icon": "TravelExplore",
     "view": "/globalsearch",
     "label": "GLOBAL SEARCH",
-    "priority": 1
+    "priority": 0
   }
   $json$::jsonb
 )

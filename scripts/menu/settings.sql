@@ -9,7 +9,7 @@ VALUES (
     "icon": "Settings",
     "view": "/settings",
     "label": "SETTINGS",
-    "priority": 6
+    "priority": 5
   }
   $json$::jsonb
 )

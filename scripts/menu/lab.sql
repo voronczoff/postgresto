@@ -8,7 +8,7 @@ VALUES (
   {
     "icon": "Science",
     "label": "LAB",
-    "priority": 3
+    "priority": 2
   }
   $json$::jsonb
 )

@@ -31,6 +31,7 @@ BEGIN
       CONTINUE;
     END IF;
 
+    -- USAGE only: View Configurator DDL runs as SECURITY DEFINER (table owner).
     EXECUTE format('GRANT USAGE ON SCHEMA %I TO authenticated', schema_name);
     EXECUTE format(
       'GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA %I TO authenticated',

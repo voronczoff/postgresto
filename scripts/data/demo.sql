@@ -67,7 +67,7 @@ INSERT INTO postgresto.demo (
   smallint, integer, bigint, numeric, real, double_precision,
   boolean, date, time, timestamp, timestamptz, interval, uuid,
   json, jsonb, money, bytea,
-  created_by, updated_by
+  created_at, created_by, updated_at, updated_by
 )
 SELECT
   'DEMO-' || lpad(i::text, 4, '0'),
@@ -85,19 +85,19 @@ SELECT
       '0'
     )
   END,
-  -- Human-readable titles shaped by tree depth; a few shared / unicode edge rows
+  -- Natural-looking labels retain the tree shape while varying by row.
   CASE
     WHEN i % 40 = 0 THEN 'Shared catalog sample'
     WHEN i % 73 = 0 THEN 'Café résumé — Zürich / São Paulo'
     WHEN i % 91 = 0 THEN 'Line with "quotes", commas, & ampersands'
-    WHEN i IN (4, 5) THEN w.adj || ' ' || w.noun || ' Group (standalone)'
+    WHEN i IN (4, 5) THEN w.organization || ' (standalone)'
     ELSE
       CASE depth.lvl
-        WHEN 1 THEN w.adj || ' ' || w.noun || ' Group'
-        WHEN 2 THEN w.adj || ' ' || w.noun || ' Division'
-        WHEN 3 THEN w.city || ' Region'
-        WHEN 4 THEN w.person || ' — ' || w.noun || ' Team'
-        ELSE w.noun || ' Task · ' || w.city
+        WHEN 1 THEN w.organization
+        WHEN 2 THEN w.division
+        WHEN 3 THEN w.region_name || ' (' || w.city || ')'
+        WHEN 4 THEN w.person || ' — ' || w.project
+        ELSE w.task
       END
   END,
   -- Short codes under varchar(64): SKU-like, with a few deliberate collisions
@@ -166,9 +166,17 @@ SELECT
   )::uuid,
   json_build_object(
     'n', i,
-    'title', w.adj || ' ' || w.noun,
+    'title', w.project,
     'city', w.city,
     'owner', w.person,
+    'text', typed.text_value,
+    'bool', typed.bool_value,
+    'number', typed.number_value,
+    'date', typed.date_value,
+    'datetime', typed.datetime_value,
+    'json', typed.json_value,
+    'array', typed.array_value,
+    'types', typed_array.entries,
     'note', CASE
       WHEN i % 29 = 0 THEN 'needs review'
       WHEN i % 31 = 0 THEN null
@@ -180,6 +188,14 @@ SELECT
     'region', w.region,
     'status', w.status,
     'priority', 1 + (h.h1 % 5),
+    'text', typed.text_value,
+    'bool', typed.bool_value,
+    'number', typed.number_value,
+    'date', typed.date_value,
+    'datetime', typed.datetime_value,
+    'json', typed.json_value,
+    'array', typed.array_value,
+    'types', typed_array.entries,
     'tags', CASE (h.h2 % 5)
       WHEN 0 THEN '[]'::jsonb
       WHEN 1 THEN jsonb_build_array('demo')
@@ -200,7 +216,9 @@ SELECT
     ELSE ((((h.h2 % 250000) + 1) + ((h.h3 % 100)::numeric / 100.0)))::money
   END,
   decode(lpad(to_hex(h.h1 % 16777216), 8, '0'), 'hex'),
+  audit.created_at,
   w.person,
+  audit.updated_at,
   w.person
 FROM generate_series(1, 1000) AS i
 CROSS JOIN LATERAL (
@@ -250,6 +268,44 @@ CROSS JOIN LATERAL (
       'Edinburgh', 'Florence', 'Geneva', 'Havana', 'Istanbul', 'Jakarta', 'Kraków', 'Lyon'
     ])[1 + (h.h3 % 32)] AS city,
     (ARRAY[
+      'Northstar Labs', 'Blue Peak Foods', 'Cedar Grove Health', 'Harborlight Systems',
+      'Juniper Works', 'Meridian Supply', 'Redwood Analytics', 'Silverline Energy',
+      'Summit Field Services', 'Willow Creek Logistics', 'Brightpath Learning',
+      'Copperleaf Manufacturing', 'Evergreen Market', 'Fieldstone Design',
+      'Lighthouse Media', 'Maple Street Research', 'Openwater Technologies',
+      'Pinecone Partners', 'Riverbend Studio', 'Westward Instruments'
+    ])[1 + (h.h1 % 20)] AS organization,
+    (ARRAY[
+      'Customer Operations', 'Product Development', 'Finance and Planning',
+      'People and Culture', 'Quality Assurance', 'Regional Sales', 'Supply Chain',
+      'Research and Insights', 'Platform Engineering', 'Partner Services',
+      'Marketing and Communications', 'Risk and Compliance', 'Field Support',
+      'Business Systems', 'Workplace Services', 'Strategic Programs'
+    ])[1 + (h.h2 % 16)] AS division,
+    (ARRAY[
+      'Northern Europe', 'Pacific Northwest', 'Central America', 'East Asia',
+      'Southern Africa', 'Western Canada', 'Southeast Asia', 'Central Europe',
+      'South Atlantic', 'Eastern Mediterranean', 'Great Lakes', 'Lower Andes'
+    ])[1 + (h.h1 % 12)] AS region_name,
+    (ARRAY[
+      'Atlas inventory refresh', 'Orchard launch plan', 'Partner onboarding',
+      'Autumn pricing review', 'Warehouse handoff', 'Customer portal update',
+      'Quality improvement cycle', 'Regional expansion', 'Billing migration',
+      'Supplier scorecard', 'Support workflow cleanup', 'Data retention review',
+      'Mobile ordering pilot', 'Service catalog update', 'Forecast reconciliation',
+      'Returns process redesign'
+    ])[1 + (h.h2 % 16)] AS project,
+    (ARRAY[
+      'Review the supplier agreement', 'Confirm next week''s delivery schedule',
+      'Reconcile the monthly forecast', 'Prepare the launch checklist',
+      'Validate the latest inventory feed', 'Follow up on the open service request',
+      'Update the regional contact list', 'Check the revised price sheet',
+      'Document the customer handoff', 'Resolve duplicate catalog entries',
+      'Collect feedback from the field team', 'Verify the quarterly access review',
+      'Schedule the product readiness meeting', 'Refresh the warehouse instructions',
+      'Confirm the compliance evidence', 'Review the outstanding invoice'
+    ])[1 + (h.h3 % 16)] AS task,
+    (ARRAY[
       'Ava Nguyen', 'Ben Ortiz', 'Chloe Park', 'Diego Ruiz', 'Elena Berg', 'Farah Ali',
       'Gus Meier', 'Hana Sato', 'Ivan Petrov', 'Jules Moreau', 'Kai Andersen', 'Lina Costa',
       'Marco Rossi', 'Nina Volkov', 'Omar Haddad', 'Priya Shah', 'Quinn Blake', 'Rosa Lima',
@@ -292,7 +348,52 @@ CROSS JOIN LATERAL (
            ELSE '-03:30'
          END
     )::timestamptz AS col_timestamptz
-) AS t;
+) AS t
+CROSS JOIN LATERAL (
+  SELECT
+    timestamptz '2019-01-01 00:00:00+00'
+      + (h.h1 % 2190) * interval '1 day'
+      + (h.h2 % 86400) * interval '1 second' AS created_at,
+    timestamptz '2019-01-01 00:00:00+00'
+      + (h.h1 % 2190) * interval '1 day'
+      + (h.h2 % 86400) * interval '1 second'
+      + (h.h3 % 365) * interval '1 day' AS updated_at
+) AS audit
+CROSS JOIN LATERAL (
+  SELECT
+    w.task AS text_value,
+    (h.h1 % 2 = 0) AS bool_value,
+    (((h.h3 % 1000000) - 200000) + ((h.h1 % 10000)::numeric / 10000.0))::numeric(14, 4) AS number_value,
+    date '2018-01-01' + ((h.h2 % 2800) || ' days')::interval AS date_value,
+    t.col_timestamptz AS datetime_value,
+    jsonb_build_object('project', w.project, 'owner', w.person, 'status', w.status) AS json_value,
+    jsonb_build_array(w.task, (h.h1 % 2 = 0), (((h.h3 % 1000000) - 200000) / 100.0), date '2018-01-01' + ((h.h2 % 2800) || ' days')::interval, t.col_timestamptz) AS array_value
+) AS typed
+CROSS JOIN LATERAL (
+  SELECT CASE WHEN i = 1 THEN jsonb_build_array(
+    jsonb_build_array(
+      jsonb_build_object('type', 'text', 'value', typed.text_value),
+      jsonb_build_object('type', 'number', 'value', typed.number_value)
+    ),
+    jsonb_build_array(
+      jsonb_build_object('type', 'bool', 'value', typed.bool_value),
+      jsonb_build_object('type', 'date', 'value', typed.date_value),
+      jsonb_build_object('type', 'datetime', 'value', typed.datetime_value)
+    ),
+    jsonb_build_array(
+      jsonb_build_object('type', 'json', 'value', typed.json_value),
+      jsonb_build_object('type', 'array', 'value', typed.array_value)
+    )
+  ) ELSE jsonb_build_array(
+    jsonb_build_object('type', 'text', 'value', typed.text_value),
+    jsonb_build_object('type', 'number', 'value', typed.number_value),
+    jsonb_build_object('type', 'bool', 'value', typed.bool_value),
+    jsonb_build_object('type', 'date', 'value', typed.date_value),
+    jsonb_build_object('type', 'datetime', 'value', typed.datetime_value),
+    jsonb_build_object('type', 'json', 'value', typed.json_value),
+    jsonb_build_object('type', 'array', 'value', typed.array_value)
+  ) END AS entries
+) AS typed_array;
 
 -- History churn: 3–5 UPDATEs per row (all typed fields reshuffled each time).
 -- DEMO-0001: 20 full-field random UPDATEs, then one recent DELETE + re-CREATE.
@@ -311,6 +412,15 @@ DECLARE
   h3 int;
   author text;
   st text;
+  typed_items jsonb;
+  type_fields jsonb;
+  sample_text text;
+  sample_number numeric;
+  sample_bool boolean;
+  sample_date date;
+  sample_datetime timestamptz;
+  sample_json jsonb;
+  sample_array jsonb;
   prev_ms text;
   child_ids text[];
   authors text[] := ARRAY[
@@ -341,6 +451,16 @@ DECLARE
   cities text[] := ARRAY[
     'Lisbon', 'Oslo', 'Kyoto', 'Denver', 'Cairo', 'Seoul', 'Austin', 'Helsinki'
   ];
+  tasks text[] := ARRAY[
+    'Review the supplier agreement', 'Confirm next week''s delivery schedule',
+    'Reconcile the monthly forecast', 'Prepare the launch checklist',
+    'Validate the latest inventory feed', 'Follow up on the open service request',
+    'Update the regional contact list', 'Check the revised price sheet',
+    'Document the customer handoff', 'Resolve duplicate catalog entries',
+    'Collect feedback from the field team', 'Verify the quarterly access review',
+    'Schedule the product readiness meeting', 'Refresh the warehouse instructions',
+    'Confirm the compliance evidence', 'Review the outstanding invoice'
+  ];
 BEGIN
   FOR rec IN
     SELECT id, text AS title, varchar AS code, parent AS parent_id
@@ -360,15 +480,80 @@ BEGIN
       h3 := (('x' || substr(md5(rec.id || ':u:' || step::text || ':c'), 1, 8))::bit(32)::bigint % 2147483647)::int;
       author := authors[1 + (h1 % array_length(authors, 1))];
       st := statuses[1 + (h2 % array_length(statuses, 1))];
+      sample_text := tasks[1 + (h3 % array_length(tasks, 1))];
+      sample_number := (((h3 % 1000000) - 200000) + ((h1 % 10000)::numeric / 10000.0))::numeric(14, 4);
+      sample_bool := h1 % 2 = 0;
+      sample_date := date '2018-01-01' + ((h2 % 2800) || ' days')::interval;
+      sample_datetime := (
+        to_char(
+          timestamp '2020-03-15 09:30:00'
+            + ((h2 % 2000) * interval '1 day')
+            + ((h1 % 24) * interval '1 hour'),
+          'YYYY-MM-DD HH24:MI:SS.MS'
+        )
+        || CASE (h3 % 4)
+             WHEN 0 THEN '+00:00'
+             WHEN 1 THEN '+03:00'
+             WHEN 2 THEN '-05:00'
+             ELSE '+09:00'
+           END
+      )::timestamptz;
+      sample_json := jsonb_build_object(
+        'project', sample_text,
+        'owner', author,
+        'revision', step
+      );
+      sample_array := jsonb_build_array(
+        sample_text,
+        sample_number,
+        sample_bool,
+        sample_date,
+        sample_datetime,
+        sample_json
+      );
+      typed_items := jsonb_build_array(
+        jsonb_build_object('type', 'text', 'value', sample_text),
+        jsonb_build_object('type', 'number', 'value', sample_number),
+        jsonb_build_object('type', 'bool', 'value', sample_bool),
+        jsonb_build_object('type', 'date', 'value', sample_date),
+        jsonb_build_object('type', 'datetime', 'value', sample_datetime),
+        jsonb_build_object('type', 'json', 'value', sample_json),
+        jsonb_build_object('type', 'array', 'value', sample_array)
+      );
+      IF rec.id = 'DEMO-0001' THEN
+        sample_array := jsonb_build_array(
+          jsonb_build_array(sample_text, sample_number),
+          jsonb_build_array(sample_bool, sample_date, sample_datetime),
+          jsonb_build_array(sample_json)
+        );
+        typed_items := jsonb_build_array(
+          jsonb_build_array(typed_items -> 0, typed_items -> 1),
+          jsonb_build_array(typed_items -> 2, typed_items -> 3, typed_items -> 4),
+          jsonb_build_array(typed_items -> 5, typed_items -> 6)
+        );
+      END IF;
+      type_fields := jsonb_build_object(
+        'text', sample_text,
+        'number', sample_number,
+        'bool', sample_bool,
+        'date', sample_date,
+        'datetime', sample_datetime,
+        'json', sample_json,
+        'array', sample_array,
+        'types', typed_items,
+        'revision', step,
+        'note', notes[1 + (h2 % array_length(notes, 1))],
+        'city', cities[1 + (h3 % array_length(cities, 1))],
+        'status', st,
+        'last_note', notes[1 + (h1 % array_length(notes, 1))],
+        'editor', author,
+        'priority', 1 + (h2 % 5)
+      );
 
       UPDATE postgresto.demo SET
         text = CASE
           WHEN step = steps THEN rec.title
-          ELSE cities[1 + (h3 % array_length(cities, 1))]
-            || ' · '
-            || notes[1 + (h2 % array_length(notes, 1))]
-            || ' #'
-            || step::text
+          ELSE tasks[1 + (h3 % array_length(tasks, 1))]
         END,
         varchar = 'REV-' || lpad((h1 % 9000 + 1000)::text, 4, '0') || '-' || chr(65 + (h2 % 26)),
         "char" = chr(65 + (h3 % 26)),
@@ -412,23 +597,14 @@ BEGIN
           substr('89ab', 1 + (h2 % 4), 1) || substr(md5(rec.id || ':u:' || step::text), 17, 3) || '-' ||
           substr(md5(rec.id || ':u:' || step::text), 21, 12)
         )::uuid,
-        json = json_build_object(
-          'revision', step,
-          'note', notes[1 + (h2 % array_length(notes, 1))],
-          'city', cities[1 + (h3 % array_length(cities, 1))]
-        ),
-        jsonb = jsonb_build_object(
-          'status', st,
-          'revision', step,
-          'last_note', notes[1 + (h1 % array_length(notes, 1))],
-          'editor', author,
-          'priority', 1 + (h2 % 5),
+        json = type_fields::json,
+        jsonb = type_fields || jsonb_build_object(
           'tags', jsonb_build_array(st, cities[1 + (h3 % array_length(cities, 1))])
         ),
         money = ((((h2 % 250000) + 1) + ((h3 % 100)::numeric / 100.0)))::money,
         bytea = decode(lpad(to_hex(h1 % 16777216), 8, '0'), 'hex'),
         updated_by = author,
-        updated_at = clock_timestamp()
+        updated_at = updated_at + make_interval(secs => 1 + (h3 % 86400))
       WHERE id = rec.id;
 
       prev_ms := to_char(clock_timestamp(), 'YYYYMMDDHH24MISSMS');
@@ -472,7 +648,7 @@ BEGIN
           'editor', author
         );
       snap.updated_by := author;
-      snap.updated_at := clock_timestamp();
+      snap.updated_at := snap.updated_at + make_interval(secs => 60 + cyc * 3600);
       snap.created_by := COALESCE(snap.created_by, author);
 
       INSERT INTO postgresto.demo VALUES (snap.*);
@@ -496,7 +672,7 @@ BEGIN
     UPDATE postgresto.demo
     SET parent = NULL,
         updated_by = author,
-        updated_at = clock_timestamp()
+      updated_at = updated_at + interval '1 minute'
     WHERE id = ANY (child_ids);
     prev_ms := to_char(clock_timestamp(), 'YYYYMMDDHH24MISSMS');
     LOOP
@@ -517,7 +693,7 @@ BEGIN
         'editor', author
       );
     snap.updated_by := author;
-    snap.updated_at := clock_timestamp();
+    snap.updated_at := snap.updated_at + interval '1 day';
     snap.created_by := COALESCE(snap.created_by, author);
 
     INSERT INTO postgresto.demo VALUES (snap.*);
@@ -529,7 +705,7 @@ BEGIN
     UPDATE postgresto.demo
     SET parent = 'DEMO-0001',
         updated_by = author,
-        updated_at = clock_timestamp()
+      updated_at = updated_at + interval '1 minute'
     WHERE id = ANY (child_ids);
   END IF;
 END
