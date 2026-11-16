@@ -24,68 +24,74 @@ VALUES (
       "char": {
         "path": "jsondata->>char",
         "type": "text",
-        "visible": true,
-        "orderList": 5
+        "align": "left",
+        "orderList": 8,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "date": {
         "path": "jsondata->>date",
         "type": "date",
-        "visible": true,
-        "orderList": 16
-      },
-      "json": {
-        "path": "jsondata->>json",
-        "type": "text",
-        "visible": true,
-        "orderList": 27
+        "align": "left",
+        "orderList": 11,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "real": {
-        "path": "jsondata->>real",
+        "path": "jsondata->real",
         "type": "number",
-        "visible": true,
-        "orderList": 13
+        "align": "right",
+        "orderList": 17,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "text": {
         "path": "jsondata->>text",
         "type": "text",
-        "visible": true,
-        "orderList": 7
+        "align": "left",
+        "orderList": 19,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "time": {
         "path": "jsondata->>time",
         "type": "text",
-        "visible": true,
-        "orderList": 17
+        "align": "left",
+        "orderList": 20,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "uuid": {
         "path": "jsondata->>uuid",
         "type": "text",
-        "visible": true,
-        "orderList": 21
+        "align": "left",
+        "orderList": 25,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "bytea": {
         "path": "jsondata->>bytea",
         "type": "text",
-        "visible": true,
-        "orderList": 22
-      },
-      "jsonb": {
-        "path": "jsondata->>jsonb",
-        "type": "text",
-        "visible": true,
-        "orderList": 29
+        "align": "left",
+        "orderList": 7,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "money": {
         "path": "jsondata->>money",
-        "type": "number",
-        "visible": true,
-        "orderList": 8
+        "type": "text",
+        "align": "left",
+        "orderList": 15,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "bigint": {
-        "path": "jsondata->>bigint",
+        "path": "jsondata->bigint",
         "type": "number",
-        "visible": true,
-        "orderList": 11
+        "align": "right",
+        "orderList": 5,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "parent": {
         "path": "jsondata->>parent",
@@ -94,46 +100,53 @@ VALUES (
         "orderList": 4
       },
       "boolean": {
-        "path": "jsondata->>boolean",
+        "path": "jsondata->boolean",
         "type": "boolean",
-        "visible": true,
-        "orderList": 15
+        "align": "center",
+        "orderList": 6,
+        "textColor": "#000000",
+        "searchable": false,
+        "backgroundColor": "#ffffff"
       },
       "integer": {
-        "path": "jsondata->>integer",
+        "path": "jsondata->integer",
         "type": "number",
-        "visible": true,
-        "orderList": 9
+        "align": "right",
+        "orderList": 13,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "numeric": {
-        "path": "jsondata->>numeric",
+        "path": "jsondata->numeric",
         "type": "number",
-        "visible": true,
-        "orderList": 12
+        "align": "right",
+        "orderList": 16,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "varchar": {
         "path": "jsondata->>varchar",
         "type": "text",
-        "visible": true,
-        "orderList": 6
+        "align": "left",
+        "orderList": 26,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "interval": {
         "path": "jsondata->>interval",
         "type": "text",
-        "visible": true,
-        "orderList": 20
+        "align": "left",
+        "orderList": 14,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "smallint": {
-        "path": "jsondata->>smallint",
+        "path": "jsondata->smallint",
         "type": "number",
-        "visible": true,
-        "orderList": 10
-      },
-      "json text": {
-        "path": "jsondata->>json text",
-        "type": "text",
-        "visible": true,
-        "orderList": 28
+        "align": "right",
+        "orderList": 18,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "record_id": {
         "path": "jsondata->>id",
@@ -144,50 +157,189 @@ VALUES (
       "timestamp": {
         "path": "jsondata->>timestamp",
         "type": "datetime",
-        "visible": true,
-        "orderList": 18
+        "align": "left",
+        "orderList": 21,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "created at": {
-        "path": "jsondata->>created at",
+        "path": "jsondata->>created_at",
         "type": "datetime",
-        "visible": true,
-        "orderList": 24
+        "align": "left",
+        "orderList": 9,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "created by": {
-        "path": "jsondata->>created by",
+        "path": "jsondata->>created_by",
         "type": "text",
-        "visible": true,
-        "orderList": 23
+        "align": "left",
+        "orderList": 10,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb date": {
+        "path": "jsondata->jsonb->>date",
+        "type": "datetime",
+        "align": "left",
+        "orderList": 28,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "jsonb text": {
-        "path": "jsondata->>jsonb text",
+        "path": "jsondata->jsonb->>text",
         "type": "text",
-        "visible": true,
-        "orderList": 30
+        "align": "left",
+        "orderList": 42,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "updated at": {
-        "path": "jsondata->>updated at",
+        "path": "jsondata->>updated_at",
         "type": "datetime",
-        "visible": true,
-        "orderList": 25
+        "align": "left",
+        "orderList": 23,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "updated by": {
-        "path": "jsondata->>updated by",
+        "path": "jsondata->>updated_by",
         "type": "text",
-        "visible": true,
-        "orderList": 26
+        "align": "left",
+        "orderList": 24,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "timestamptz": {
         "path": "jsondata->>timestamptz",
         "type": "datetime",
-        "visible": true,
-        "orderList": 19
+        "align": "left",
+        "orderList": 22,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb number": {
+        "path": "jsondata->jsonb->number",
+        "type": "number",
+        "align": "right",
+        "orderList": 30,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb boolean": {
+        "path": "jsondata->jsonb->boolean",
+        "type": "boolean",
+        "align": "center",
+        "orderList": 27,
+        "textColor": "#000000",
+        "searchable": false,
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb datetime": {
+        "path": "jsondata->jsonb->>datetime",
+        "type": "datetime",
+        "align": "left",
+        "orderList": 29,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       },
       "double precision": {
-        "path": "jsondata->>double precision",
+        "path": "jsondata->double_precision",
         "type": "number",
-        "visible": true,
-        "orderList": 14
+        "align": "right",
+        "orderList": 12,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb object date": {
+        "path": "jsondata->jsonb->object->>date",
+        "type": "datetime",
+        "align": "left",
+        "orderList": 32,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb object text": {
+        "path": "jsondata->jsonb->object->>text",
+        "type": "text",
+        "align": "left",
+        "orderList": 41,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb object number": {
+        "path": "jsondata->jsonb->object->number",
+        "type": "number",
+        "align": "right",
+        "orderList": 34,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb object boolean": {
+        "path": "jsondata->jsonb->object->boolean",
+        "type": "boolean",
+        "align": "center",
+        "orderList": 31,
+        "textColor": "#000000",
+        "searchable": false,
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb object datetime": {
+        "path": "jsondata->jsonb->object->>datetime",
+        "type": "datetime",
+        "align": "left",
+        "orderList": 33,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb object object date": {
+        "path": "jsondata->jsonb->object->object->>date",
+        "type": "datetime",
+        "align": "left",
+        "orderList": 36,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb object object text": {
+        "path": "jsondata->jsonb->object->object->>text",
+        "type": "text",
+        "align": "left",
+        "orderList": 40,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb object object number": {
+        "path": "jsondata->jsonb->object->object->number",
+        "type": "number",
+        "align": "right",
+        "orderList": 38,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb object object boolean": {
+        "path": "jsondata->jsonb->object->object->boolean",
+        "type": "boolean",
+        "align": "center",
+        "orderList": 35,
+        "textColor": "#000000",
+        "searchable": false,
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb object object datetime": {
+        "path": "jsondata->jsonb->object->object->>datetime",
+        "type": "datetime",
+        "align": "left",
+        "orderList": 37,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb object object object text": {
+        "path": "jsondata->jsonb->object->object->object->>text",
+        "type": "text",
+        "align": "left",
+        "orderList": 39,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
       }
     },
     "sorting": [
@@ -195,7 +347,11 @@ VALUES (
         "field": "jsondata->>$transactionDate",
         "order": "desc"
       }
-    ]
+    ],
+    "pokeMenu": true,
+    "rowcount": true,
+    "selector": true,
+    "pkOverride": ""
   }
   $json$::jsonb
 )

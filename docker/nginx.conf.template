@@ -25,14 +25,14 @@ server {
     image/svg+xml;
 
   location = / {
-    return 302 ${VITE_BASE_PATH}/;
+    return 302 /postgresto/;
   }
 
-  location = ${VITE_BASE_PATH}/swagger {
-    return 302 ${VITE_BASE_PATH}/swagger/;
+  location = /postgresto/swagger {
+    return 302 /postgresto/swagger/;
   }
 
-  location ^~ ${VITE_BASE_PATH}/swagger/ {
+  location ^~ /postgresto/swagger/ {
     proxy_pass http://swagger:8080;
     proxy_http_version 1.1;
     proxy_set_header Host $http_host;
@@ -41,15 +41,16 @@ server {
     proxy_set_header X-Forwarded-Proto $scheme;
   }
 
-  location = ${VITE_BASE_PATH} {
-    return 302 ${VITE_BASE_PATH}/;
+
+  location = /postgresto {
+    return 302 /postgresto/;
   }
 
   # Browser tabs cannot send Accept-Profile. `/api/{schema}/{table}` is
   # rewritten to `/{table}` with Accept-Profile set. `/api/rpc/...` is unchanged.
-  location ~ ^${VITE_BASE_PATH}/api/(?!rpc/)([^/]+)/ {
+  location ~ ^/postgresto/api/(?!rpc/)([^/]+)/ {
     set $pgrst_schema $1;
-    rewrite ^${VITE_BASE_PATH}/api/[^/]+/(.*)$ /$1 break;
+    rewrite ^/postgresto/api/[^/]+/(.*)$ /$1 break;
     proxy_pass http://api:3000;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
@@ -65,7 +66,7 @@ server {
 
   # Exact /api (no trailing slash): SPA try_files must not swallow OpenAPI root.
   # App API_BASE_URL is stored without a trailing slash.
-  location = ${VITE_BASE_PATH}/api {
+  location = /postgresto/api {
     proxy_pass http://api:3000/;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
@@ -78,7 +79,7 @@ server {
     client_max_body_size 1000m;
   }
 
-  location ${VITE_BASE_PATH}/api/ {
+  location /postgresto/api/ {
     proxy_pass http://api:3000/;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
@@ -94,10 +95,10 @@ server {
   # Portable dist: relative asset URLs + <base href> so deep SPA routes
   # still load ./assets/* from the mount path (not the current URL segment).
   # OIDC meta is deploy-time too (empty authority/client = login gate off).
-  location ${VITE_BASE_PATH}/ {
+  location /postgresto/ {
     root /usr/share/nginx/html;
     sub_filter_once on;
-    sub_filter '<head>' '<head><base href="${VITE_BASE_PATH}/"><meta name="postgresto-oidc-authority" content="${VITE_OIDC_AUTHORITY}"><meta name="postgresto-oidc-client-id" content="${VITE_OIDC_CLIENT_ID}">';
-    try_files $uri $uri/ ${VITE_BASE_PATH}/index.html;
+    sub_filter '<head>' '<head><base href="/postgresto/"><meta name="postgresto-oidc-authority" content="${VITE_OIDC_AUTHORITY}"><meta name="postgresto-oidc-client-id" content="${VITE_OIDC_CLIENT_ID}">';
+    try_files $uri $uri/ /postgresto/index.html;
   }
 }

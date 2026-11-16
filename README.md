@@ -1,4 +1,4 @@
-# Postgresto
+# POSTGRESTO
 
 Postgresto is a configurable data browser \ administration UI for [PostgREST](https://postgrest.org/). It supports relational tables but mainly targeted for document-style tables built around `jsonb`. I got tired of managing scripts in DBeaver, wanted something higher-level, so i came up with this bit of AI slopware to make my life easier.
 
@@ -16,19 +16,17 @@ docker compose up
 
 The stack initializes Postgres, applies Liquibase migrations, starts PostgREST, and serves the UI through nginx. Default url: `http://localhost:7777/postgresto/`.
 
-## Local development
+### Optional single-container deployment
 
-Use Node.js 22 or newer. Install exactly the dependencies in the committed lockfile with `npm ci`, then run `npm run dev`. The Vite server proxies API requests to `POSTGREST_DEV_PROXY_TARGET` from `.env`; copy `.env.example` to `.env` and adjust it for your database and OIDC setup. Run `npm run type-check`, `npm run type-check:test`, `npm run lint`, and `npm run build` before submitting a change. `npm run test:ci` runs the full test suite.
+The prebuilt Docker Hub image `voronczoff/postgresto` supports amd64 and arm platforms.
 
-Builds use the version in `package.json` and the Git commit date (or `SOURCE_DATE_EPOCH`) for displayed build metadata. Building does not edit source files. The entry file remains `assets/index.js` for portable path detection; other JavaScript and CSS files use content hashes so browsers can cache them safely.
+```bash
+docker run -d --name postgresto -p 7777:7777 -p 54321:5432 voronczoff/postgresto:latest
+```
 
-## Architecture and conventions
+Open `http://localhost:7777/postgresto/`; PostgreSQL is exposed on port `54321`. No database volume is mounted by default, so database files are lost when the container is removed.
 
-The app is gradually moving toward feature based modules. Put feature specific UI, hooks, state, and model helpers under `src/features/<feature>/`. Keep reusable controls in `src/shared/ui`, cross feature domain types in `src/types`, and table and view rules in `src/domain`. The older `src/components` folder contains pages and controls that have not yet moved; keep new feature logic beside its feature instead of adding to the large page components there.
-
-Use `src/services` for PostgREST and external requests. `robustFetch` handles authentication, request deadlines, retry policy, and cancellation; its callers should pass an `AbortSignal` when the UI can stop the request. Use `src/query` for React Query cache keys and server state. Keep temporary input state local to the component. Use the MUI theme and `sx` for component styling, and shared CSS only where selectors or layout rules require it. Name React components in PascalCase and hooks with `use` plus a descriptive name.
-
-Reusable modules include `src/hooks/useLocalStorageState` for persisted UI state, `src/hooks/useHorizontalScrollFades` for scroll indicators, `src/shared/ui` for common states and controls, and `src/services/http` for HTTP requests. Keep public exports and their contracts documented near each module. The highest impact follow up is splitting `RecordsList.tsx` by list concerns while preserving its existing tests; it currently combines data loading, editing, navigation, and rendering in one large component.
+## API documentation
 
 Swagger UI is available at `http://localhost:7777/postgresto/swagger/` by default (`${VITE_BASE_PATH}/swagger` redirects to `${VITE_BASE_PATH}/swagger/`) and loads PostgREST's OpenAPI document from `${VITE_BASE_PATH:-/postgresto}/api`. For a remote deployment, set `PGRST_OPENAPI_SERVER_PROXY_URI` to the public API URL so Swagger's **Try it out** requests use the correct host and path.
 

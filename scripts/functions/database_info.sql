@@ -222,6 +222,281 @@ REVOKE ALL ON FUNCTION postgresto.database_info_query_reports(integer) FROM PUBL
 GRANT EXECUTE ON FUNCTION postgresto.database_info_query_reports(integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION postgresto.database_info_query_reports(integer) TO postgres;
 
+-- Heap compression is configured per column and has no compression level.
+-- Measure the values that PostgreSQL actually compressed so this remains
+-- useful when a column is configured for compression but some values do not
+-- benefit from it.
+CREATE OR REPLACE FUNCTION postgresto.database_info_heap_compression(p_relid oid)
+RETURNS TABLE (
+  compression text,
+  compression_level integer,
+  efficiency numeric,
+  size_decompressed bigint
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $function$
+DECLARE
+  configured_compression text;
+  compressed_bytes bigint;
+  decompressed_bytes bigint;
+  stored_sum text;
+  logical_sum text;
+  attr record;
+BEGIN
+  SELECT string_agg(DISTINCT
+           CASE a.attcompression
+             WHEN 'l' THEN 'lz4'
+             WHEN 'p' THEN 'pglz'
+           END, ', ' ORDER BY
+           CASE a.attcompression
+             WHEN 'l' THEN 'lz4'
+             WHEN 'p' THEN 'pglz'
+           END)
+    INTO configured_compression
+  FROM pg_attribute a
+  WHERE a.attrelid = p_relid
+    AND a.attnum > 0
+    AND NOT a.attisdropped
+    AND a.attcompression IN ('l', 'p');
+
+  IF configured_compression IS NULL THEN
+    RETURN;
+  END IF;
+
+  stored_sum := '';
+  logical_sum := '';
+  FOR attr IN
+    SELECT a.attname
+    FROM pg_attribute a
+    WHERE a.attrelid = p_relid
+      AND a.attnum > 0
+      AND NOT a.attisdropped
+      AND a.attcompression IN ('l', 'p')
+  LOOP
+    stored_sum := stored_sum || CASE WHEN stored_sum = '' THEN '' ELSE ' + ' END ||
+      format('coalesce(sum(pg_column_size(%1$I)) FILTER (WHERE pg_column_compression(%1$I) IS NOT NULL), 0)', attr.attname);
+    logical_sum := logical_sum || CASE WHEN logical_sum = '' THEN '' ELSE ' + ' END ||
+      format('coalesce(sum(octet_length(%1$I::text)) FILTER (WHERE pg_column_compression(%1$I) IS NOT NULL), 0)', attr.attname);
+  END LOOP;
+
+  EXECUTE format(
+    'SELECT (%s)::bigint, (%s)::bigint FROM %s',
+    stored_sum,
+    logical_sum,
+    p_relid::regclass
+  ) INTO compressed_bytes, decompressed_bytes;
+
+  RETURN QUERY SELECT
+    configured_compression,
+    NULL::integer,
+    round(decompressed_bytes::numeric / nullif(compressed_bytes, 0), 2),
+    coalesce(decompressed_bytes, 0);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION postgresto.database_info_heap_compression(oid) FROM PUBLIC;
+
+DROP FUNCTION IF EXISTS postgresto.database_info_tables();
+CREATE OR REPLACE FUNCTION postgresto.database_info_tables(p_limit integer DEFAULT 100)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+DECLARE
+  result jsonb;
+  has_columnar boolean := to_regclass('columnar.options') IS NOT NULL
+    AND to_regclass('columnar.chunk') IS NOT NULL;
+  has_timescale boolean :=
+    to_regprocedure('public.hypertable_size(regclass)') IS NOT NULL
+    AND to_regprocedure('public.hypertable_compression_stats(regclass)') IS NOT NULL
+    AND to_regclass('timescaledb_information.hypertables') IS NOT NULL;
+  timescale_join text := $join$
+    LEFT JOIN LATERAL (
+      SELECT NULL::bigint AS total_size,
+             NULL::bigint AS uncompressed_size,
+             NULL::bigint AS compressed_size
+    ) ts ON true
+  $join$;
+BEGIN
+  IF has_timescale THEN
+    timescale_join := $join$
+      LEFT JOIN timescaledb_information.hypertables th
+        ON th.hypertable_schema = t.schemaname
+       AND th.hypertable_name = t.relname
+      LEFT JOIN LATERAL (
+        SELECT
+          public.hypertable_size(t.relid::regclass)::bigint AS total_size,
+          (SELECT stats.before_compression_total_bytes::bigint
+           FROM public.hypertable_compression_stats(t.relid::regclass) stats) AS uncompressed_size,
+          (SELECT stats.after_compression_total_bytes::bigint
+           FROM public.hypertable_compression_stats(t.relid::regclass) stats) AS compressed_size
+        WHERE th.hypertable_name IS NOT NULL
+      ) ts ON true
+    $join$;
+  END IF;
+
+  IF has_columnar THEN
+    EXECUTE format($query$
+      WITH columnar_stats AS (
+        SELECT
+          o.relation AS relid,
+          o.compression::text AS compression,
+          o.compression_level,
+          round(
+            sum(ch.value_decompressed_length)::numeric
+              / nullif(sum(ch.value_stream_length), 0),
+            2
+          ) AS efficiency,
+          coalesce(sum(ch.value_decompressed_length), 0)::bigint AS size_decompressed
+        FROM columnar.options o
+        LEFT JOIN columnar.chunk ch ON ch.relation = o.relation
+        GROUP BY o.relation, o.compression, o.compression_level
+      ), table_sizes AS (
+        SELECT
+          t.schemaname AS schema_name,
+          t.relname AS table_name,
+          CASE
+            WHEN am.amname = 'columnar' THEN 'columnar'
+            WHEN am.amname IS NULL OR am.amname = 'heap' THEN 'heap'
+            ELSE am.amname::text
+          END AS type,
+          coalesce(cs.compression, hs.compression) AS compression,
+          cs.compression_level,
+          coalesce(cs.efficiency, hs.efficiency) AS efficiency,
+          coalesce(cs.size_decompressed, hs.size_decompressed) AS size_decompressed,
+          ts.total_size AS timescale_total_size,
+          ts.uncompressed_size AS timescale_uncompressed_size,
+          ts.compressed_size AS timescale_compressed_size,
+          pg_total_relation_size(t.relid) AS size_total,
+          c.reltuples::bigint AS row_count,
+          coalesce(t.n_dead_tup, 0) AS n_dead_tup,
+          pg_relation_size(t.relid) + pg_indexes_size(t.relid) AS size_data_index,
+          pg_relation_size(t.relid) AS size_data,
+          pg_indexes_size(t.relid) AS size_index,
+          CASE
+            WHEN c.reltoastrelid <> 0 THEN pg_total_relation_size(c.reltoastrelid)
+            ELSE 0
+          END AS size_toast,
+          pg_total_relation_size(t.relid) - pg_relation_size(t.relid) - pg_indexes_size(t.relid) AS size_remains
+        FROM pg_catalog.pg_stat_user_tables t
+        LEFT JOIN pg_catalog.pg_class c ON c.oid = t.relid
+        LEFT JOIN pg_catalog.pg_am am ON am.oid = c.relam
+        LEFT JOIN columnar_stats cs ON cs.relid = t.relid
+        LEFT JOIN LATERAL postgresto.database_info_heap_compression(t.relid) hs
+          ON am.amname = 'heap'
+        %s
+      ), result_rows AS (
+        SELECT * FROM table_sizes
+        UNION ALL
+        SELECT
+          'TOTAL: ' || count(DISTINCT schema_name)::text,
+          'TOTAL: ' || count(*)::text,
+          NULL,
+          NULL,
+          NULL,
+          NULL,
+          sum(size_decompressed),
+          sum(timescale_total_size),
+          sum(timescale_uncompressed_size),
+          sum(timescale_compressed_size),
+          sum(size_total),
+          sum(row_count),
+          sum(n_dead_tup),
+          sum(size_data_index),
+          sum(size_data),
+          sum(size_index),
+          sum(size_toast),
+          sum(size_remains)
+        FROM table_sizes
+        ORDER BY size_total DESC
+        LIMIT greatest(coalesce($1, 100), 1)
+      )
+      SELECT coalesce(jsonb_agg(row_to_json(result_rows) ORDER BY result_rows.size_total DESC), '[]'::jsonb)
+      FROM result_rows
+    $query$, timescale_join) INTO result USING greatest(coalesce(p_limit, 100), 1);
+  ELSE
+    EXECUTE format($query$
+      WITH table_sizes AS (
+        SELECT
+          t.schemaname AS schema_name,
+          t.relname AS table_name,
+          CASE
+            WHEN am.amname = 'columnar' THEN 'columnar'
+            WHEN am.amname IS NULL OR am.amname = 'heap' THEN 'heap'
+            ELSE am.amname::text
+          END AS type,
+          hs.compression,
+          hs.compression_level,
+          hs.efficiency,
+          hs.size_decompressed,
+          ts.total_size AS timescale_total_size,
+          ts.uncompressed_size AS timescale_uncompressed_size,
+          ts.compressed_size AS timescale_compressed_size,
+          pg_total_relation_size(t.relid) AS size_total,
+          c.reltuples::bigint AS row_count,
+          coalesce(t.n_dead_tup, 0) AS n_dead_tup,
+          pg_relation_size(t.relid) + pg_indexes_size(t.relid) AS size_data_index,
+          pg_relation_size(t.relid) AS size_data,
+          pg_indexes_size(t.relid) AS size_index,
+          CASE
+            WHEN c.reltoastrelid <> 0 THEN pg_total_relation_size(c.reltoastrelid)
+            ELSE 0
+          END AS size_toast,
+          pg_total_relation_size(t.relid) - pg_relation_size(t.relid) - pg_indexes_size(t.relid) AS size_remains
+        FROM pg_catalog.pg_stat_user_tables t
+        LEFT JOIN pg_catalog.pg_class c ON c.oid = t.relid
+        LEFT JOIN pg_catalog.pg_am am ON am.oid = c.relam
+        LEFT JOIN LATERAL postgresto.database_info_heap_compression(t.relid) hs
+          ON am.amname = 'heap'
+        %s
+      ), result_rows AS (
+        SELECT * FROM table_sizes
+        UNION ALL
+        SELECT
+          'TOTAL: ' || count(DISTINCT schema_name)::text,
+          'TOTAL: ' || count(*)::text,
+          NULL,
+          NULL,
+          NULL,
+          NULL,
+          sum(size_decompressed),
+          sum(timescale_total_size),
+          sum(timescale_uncompressed_size),
+          sum(timescale_compressed_size),
+          sum(size_total),
+          sum(row_count),
+          sum(n_dead_tup),
+          sum(size_data_index),
+          sum(size_data),
+          sum(size_index),
+          sum(size_toast),
+          sum(size_remains)
+        FROM table_sizes
+        ORDER BY size_total DESC
+        LIMIT greatest(coalesce($1, 100), 1)
+      )
+      SELECT coalesce(jsonb_agg(row_to_json(result_rows) ORDER BY result_rows.size_total DESC), '[]'::jsonb)
+      FROM result_rows
+    $query$, timescale_join) INTO result USING greatest(coalesce(p_limit, 100), 1);
+  END IF;
+
+  RETURN coalesce(result, '[]'::jsonb);
+EXCEPTION
+  WHEN undefined_table OR undefined_column OR undefined_object
+    OR object_not_in_prerequisite_state THEN
+    RETURN '[]'::jsonb;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION postgresto.database_info_tables(integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION postgresto.database_info_tables(integer) TO authenticated;
+GRANT EXECUTE ON FUNCTION postgresto.database_info_tables(integer) TO postgres;
+
 DROP FUNCTION IF EXISTS postgresto.database_info();
 -- Remove the legacy sectional overload so PostgREST resolves p_limit uniquely.
 DROP FUNCTION IF EXISTS postgresto.database_info(text);
@@ -339,38 +614,7 @@ SELECT jsonb_build_object(
       LIMIT greatest(coalesce(p_limit, 100), 1)
     ) rows
   ),
-  'tables', (
-    WITH table_sizes AS (
-      SELECT
-        t.schemaname AS schema_name,
-        t.relname AS table_name,
-        pg_total_relation_size(t.relid) AS size_total,
-        c.reltuples::bigint AS row_count,
-        pg_relation_size(t.relid) + pg_indexes_size(t.relid) AS size_data_index,
-        pg_relation_size(t.relid) AS size_data,
-        pg_indexes_size(t.relid) AS size_index,
-        pg_total_relation_size(t.relid) - pg_relation_size(t.relid) - pg_indexes_size(t.relid) AS size_remains
-      FROM pg_catalog.pg_statio_user_tables t
-      LEFT JOIN pg_catalog.pg_class c ON c.oid = t.relid
-    ), result_rows AS (
-      SELECT * FROM table_sizes
-      UNION ALL
-      SELECT
-        'TOTAL: ' || count(DISTINCT schema_name)::text,
-        'TOTAL: ' || count(*)::text,
-        sum(size_total),
-        sum(row_count),
-        sum(size_data_index),
-        sum(size_data),
-        sum(size_index),
-        sum(size_remains)
-      FROM table_sizes
-      ORDER BY size_total DESC
-      LIMIT greatest(coalesce(p_limit, 100), 1)
-    )
-    SELECT coalesce(jsonb_agg(row_to_json(result_rows) ORDER BY result_rows.size_total DESC), '[]'::jsonb)
-    FROM result_rows
-  ),
+  'tables', postgresto.database_info_tables(p_limit),
   'version', (SELECT jsonb_build_object('version', version())::jsonb),
   'dead_tuples', (
     SELECT coalesce(jsonb_agg(row_to_json(rows) ORDER BY rows.n_dead_tup DESC), '[]'::jsonb)

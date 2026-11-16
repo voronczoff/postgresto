@@ -2,16 +2,18 @@
 set -eu
 
 # Run after the image's configurator; Node is bundled with Swagger UI.
+dir="${SWAGGER_DIR:-/usr/share/nginx/html}"
 node <<'JS'
 const fs = require('node:fs');
-const bundle = fs.readFileSync('/usr/share/nginx/html/swagger-ui-bundle.js', 'utf8');
+const dir = process.env.SWAGGER_DIR || '/usr/share/nginx/html';
+const bundle = fs.readFileSync(`${dir}/swagger-ui-bundle.js`, 'utf8');
 const version = bundle.match(/\bPACKAGE_VERSION\s*:\s*"([^"]+)"/)?.[1] ?? null;
-fs.writeFileSync('/usr/share/nginx/html/version.json', JSON.stringify({ version }));
+fs.writeFileSync(`${dir}/version.json`, JSON.stringify({ version }));
 const base = process.env.API_BASE_URL.replace(/\/$/, '');
 const schemas = [...new Set(process.env.PGSCHEMAS.split(',').map(s => s.trim()).filter(Boolean))];
 const urls = schemas.map(name => ({ name, url: `${base}/${encodeURIComponent(name)}/` }));
 
-fs.writeFileSync('/usr/share/nginx/html/swagger-initializer.js', `
+fs.writeFileSync(`${dir}/swagger-initializer.js`, `
 window.onload = function () {
   const urls = ${JSON.stringify(urls)};
   window.ui = SwaggerUIBundle({
@@ -42,4 +44,4 @@ window.onload = function () {
 JS
 
 # The image serves precompressed assets when the browser accepts gzip.
-gzip -c /usr/share/nginx/html/swagger-initializer.js > /usr/share/nginx/html/swagger-initializer.js.gz
+gzip -c "${dir}/swagger-initializer.js" > "${dir}/swagger-initializer.js.gz"

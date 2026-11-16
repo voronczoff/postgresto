@@ -30,6 +30,7 @@ VALUES (
       "created_at": {
         "path": "created_at",
         "type": "datetime",
+        "visible": false,
         "orderList": 4
       },
       "updated_at": {

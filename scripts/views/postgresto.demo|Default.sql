@@ -30,13 +30,6 @@ VALUES (
         "visible": true,
         "orderList": 14
       },
-      "json": {
-        "path": "json",
-        "type": "text",
-        "locked": false,
-        "visible": true,
-        "orderList": 25
-      },
       "real": {
         "path": "real",
         "type": "number",
@@ -77,16 +70,6 @@ VALUES (
         "visible": true,
         "orderList": 20,
         "searchable": false
-      },
-      "jsonb": {
-        "path": "jsonb",
-        "type": "text",
-        "align": "left",
-        "locked": false,
-        "visible": true,
-        "orderList": 26,
-        "textColor": "#000000",
-        "backgroundColor": "#ffffff"
       },
       "money": {
         "path": "money",
@@ -177,7 +160,7 @@ VALUES (
         "path": "created_at",
         "type": "datetime",
         "locked": false,
-        "visible": true,
+        "visible": false,
         "orderList": 22,
         "backgroundColor": "#ebebeb"
       },
@@ -185,84 +168,23 @@ VALUES (
         "path": "created_by",
         "type": "text",
         "locked": false,
-        "visible": true,
+        "visible": false,
         "orderList": 21,
         "backgroundColor": "#ebebeb"
       },
-      "jsonb char": {
-        "path": "jsonb->>char",
-        "type": "text",
-        "align": "left",
-        "locked": false,
-        "visible": true,
-        "orderList": 31,
-        "textColor": "#000000",
-        "backgroundColor": "#ffffff"
-      },
-      "jsonb city": {
-        "path": "jsonb->>city",
-        "type": "text",
-        "align": "left",
-        "locked": false,
-        "visible": true,
-        "orderList": 32,
-        "textColor": "#000000",
-        "backgroundColor": "#ffffff"
-      },
       "jsonb date": {
         "path": "jsonb->>date",
-        "type": "datetime",
+        "type": "date",
         "align": "left",
-        "locked": false,
-        "visible": true,
-        "orderList": 33,
-        "textColor": "#000000",
-        "backgroundColor": "#ffffff"
-      },
-      "jsonb note": {
-        "path": "jsonb->>note",
-        "type": "text",
-        "align": "left",
-        "locked": false,
-        "visible": true,
-        "orderList": 42,
-        "textColor": "#000000",
-        "backgroundColor": "#ffffff"
-      },
-      "jsonb real": {
-        "path": "jsonb->real",
-        "type": "number",
-        "align": "right",
-        "locked": false,
-        "visible": true,
-        "orderList": 46,
+        "orderList": 28,
         "textColor": "#000000",
         "backgroundColor": "#ffffff"
       },
       "jsonb text": {
-        "path": "jsonb->>status",
-        "type": "text",
-        "locked": false,
-        "visible": true,
-        "orderList": 27
-      },
-      "jsonb time": {
-        "path": "jsonb->>time",
+        "path": "jsonb->>text",
         "type": "text",
         "align": "left",
-        "locked": false,
-        "visible": true,
-        "orderList": 51,
-        "textColor": "#000000",
-        "backgroundColor": "#ffffff"
-      },
-      "jsonb uuid": {
-        "path": "jsonb->>uuid",
-        "type": "text",
-        "align": "left",
-        "locked": false,
-        "visible": true,
-        "orderList": 54,
+        "orderList": 25,
         "textColor": "#000000",
         "backgroundColor": "#ffffff"
       },
@@ -278,28 +200,18 @@ VALUES (
         "path": "updated_by",
         "type": "text",
         "locked": false,
-        "visible": true,
+        "visible": false,
         "orderList": 24,
         "backgroundColor": "#ebebeb"
       },
-      "jsonb bytea": {
-        "path": "jsonb->>bytea",
-        "type": "text",
+      "jsonb array": {
+        "path": "jsonb->array",
+        "type": "array",
         "align": "left",
-        "locked": false,
-        "visible": true,
-        "orderList": 30,
-        "textColor": "#000000",
-        "backgroundColor": "#ffffff"
-      },
-      "jsonb money": {
-        "path": "jsonb->>money",
-        "type": "text",
-        "align": "left",
-        "locked": false,
-        "visible": true,
+        "visible": false,
         "orderList": 41,
         "textColor": "#000000",
+        "searchable": false,
         "backgroundColor": "#ffffff"
       },
       "timestamptz": {
@@ -310,43 +222,11 @@ VALUES (
         "orderList": 17,
         "outputFormat": "yyyy-MM-dd'T'HH:mm:ss.SSSXXX"
       },
-      "jsonb bigint": {
-        "path": "jsonb->bigint",
-        "type": "number",
-        "align": "right",
-        "locked": false,
-        "visible": true,
-        "orderList": 28,
-        "textColor": "#000000",
-        "backgroundColor": "#ffffff"
-      },
-      "jsonb editor": {
-        "path": "jsonb->>editor",
-        "type": "text",
-        "align": "left",
-        "locked": false,
-        "visible": true,
-        "orderList": 35,
-        "textColor": "#000000",
-        "backgroundColor": "#ffffff"
-      },
       "jsonb number": {
         "path": "jsonb->number",
         "type": "number",
         "align": "right",
-        "locked": false,
-        "visible": true,
-        "orderList": 43,
-        "textColor": "#000000",
-        "backgroundColor": "#ffffff"
-      },
-      "jsonb text 2": {
-        "path": "jsonb->>text",
-        "type": "text",
-        "align": "left",
-        "locked": false,
-        "visible": true,
-        "orderList": 50,
+        "orderList": 26,
         "textColor": "#000000",
         "backgroundColor": "#ffffff"
       },
@@ -354,110 +234,16 @@ VALUES (
         "path": "jsonb->boolean",
         "type": "boolean",
         "align": "center",
-        "locked": false,
-        "visible": true,
-        "orderList": 29,
+        "orderList": 27,
         "textColor": "#000000",
         "searchable": false,
         "backgroundColor": "#ffffff"
       },
-      "jsonb integer": {
-        "path": "jsonb->integer",
-        "type": "number",
-        "align": "right",
-        "locked": false,
-        "visible": true,
-        "orderList": 36,
-        "textColor": "#000000",
-        "backgroundColor": "#ffffff"
-      },
-      "jsonb numeric": {
-        "path": "jsonb->numeric",
-        "type": "number",
-        "align": "right",
-        "locked": false,
-        "visible": true,
-        "orderList": 44,
-        "textColor": "#000000",
-        "backgroundColor": "#ffffff"
-      },
-      "jsonb varchar": {
-        "path": "jsonb->>varchar",
-        "type": "text",
-        "align": "left",
-        "locked": false,
-        "visible": true,
-        "orderList": 55,
-        "textColor": "#000000",
-        "backgroundColor": "#ffffff"
-      },
-      "jsonb interval": {
-        "path": "jsonb->>interval",
-        "type": "text",
-        "align": "left",
-        "locked": false,
-        "visible": true,
-        "orderList": 37,
-        "textColor": "#000000",
-        "backgroundColor": "#ffffff"
-      },
-      "jsonb priority": {
-        "path": "jsonb->priority",
-        "type": "number",
-        "align": "right",
-        "locked": false,
-        "visible": true,
-        "orderList": 45,
-        "textColor": "#000000",
-        "backgroundColor": "#ffffff"
-      },
-      "jsonb revision": {
-        "path": "jsonb->revision",
-        "type": "number",
-        "align": "right",
-        "locked": false,
-        "visible": true,
-        "orderList": 48,
-        "textColor": "#000000",
-        "backgroundColor": "#ffffff"
-      },
-      "jsonb smallint": {
-        "path": "jsonb->smallint",
-        "type": "number",
-        "align": "right",
-        "locked": false,
-        "visible": true,
-        "orderList": 49,
-        "textColor": "#000000",
-        "backgroundColor": "#ffffff"
-      },
-      "jsonb last note": {
-        "path": "jsonb->>last_note",
-        "type": "text",
-        "align": "left",
-        "locked": false,
-        "visible": true,
-        "orderList": 40,
-        "textColor": "#000000",
-        "backgroundColor": "#ffffff"
-      },
-      "jsonb recreated": {
-        "path": "jsonb->recreated",
-        "type": "number",
-        "align": "right",
-        "locked": false,
-        "visible": true,
-        "orderList": 47,
-        "textColor": "#000000",
-        "backgroundColor": "#ffffff"
-      },
-      "jsonb timestamp": {
-        "path": "jsonb->>timestamp",
+      "jsonb datetime": {
+        "path": "jsonb->>datetime",
         "type": "datetime",
         "align": "left",
-        "locked": false,
-        "visible": true,
-        "orderList": 52,
+        "orderList": 29,
         "textColor": "#000000",
         "backgroundColor": "#ffffff"
       },
@@ -471,43 +257,93 @@ VALUES (
         "searchable": false,
         "outputFormat": "0.00E0"
       },
-      "jsonb json sample": {
-        "path": "jsonb->json->>sample",
-        "type": "text",
-        "align": "left",
-        "locked": false,
-        "visible": true,
-        "orderList": 38,
-        "textColor": "#000000",
-        "backgroundColor": "#ffffff"
-      },
-      "jsonb timestamptz": {
-        "path": "jsonb->>timestamptz",
+      "jsonb object date": {
+        "path": "jsonb->object->>date",
         "type": "datetime",
         "align": "left",
-        "locked": false,
-        "visible": true,
-        "orderList": 53,
+        "orderList": 31,
         "textColor": "#000000",
         "backgroundColor": "#ffffff"
       },
-      "jsonb jsonb sample": {
-        "path": "jsonb->jsonb->>sample",
+      "jsonb object text": {
+        "path": "jsonb->object->>text",
         "type": "text",
         "align": "left",
-        "locked": false,
-        "visible": true,
+        "orderList": 40,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb object number": {
+        "path": "jsonb->object->number",
+        "type": "number",
+        "align": "right",
+        "orderList": 33,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb object boolean": {
+        "path": "jsonb->object->boolean",
+        "type": "boolean",
+        "align": "center",
+        "orderList": 30,
+        "textColor": "#000000",
+        "searchable": false,
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb object datetime": {
+        "path": "jsonb->object->>datetime",
+        "type": "datetime",
+        "align": "left",
+        "orderList": 32,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb object object date": {
+        "path": "jsonb->object->object->>date",
+        "type": "datetime",
+        "align": "left",
+        "orderList": 35,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb object object text": {
+        "path": "jsonb->object->object->>text",
+        "type": "text",
+        "align": "left",
         "orderList": 39,
         "textColor": "#000000",
         "backgroundColor": "#ffffff"
       },
-      "jsonb double precision": {
-        "path": "jsonb->double_precision",
+      "jsonb object object number": {
+        "path": "jsonb->object->object->number",
         "type": "number",
         "align": "right",
-        "locked": false,
-        "visible": true,
+        "orderList": 37,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb object object boolean": {
+        "path": "jsonb->object->object->boolean",
+        "type": "boolean",
+        "align": "center",
         "orderList": 34,
+        "textColor": "#000000",
+        "searchable": false,
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb object object datetime": {
+        "path": "jsonb->object->object->>datetime",
+        "type": "datetime",
+        "align": "left",
+        "orderList": 36,
+        "textColor": "#000000",
+        "backgroundColor": "#ffffff"
+      },
+      "jsonb object object object text": {
+        "path": "jsonb->object->object->object->>text",
+        "type": "text",
+        "align": "left",
+        "orderList": 38,
         "textColor": "#000000",
         "backgroundColor": "#ffffff"
       }
@@ -523,7 +359,8 @@ VALUES (
     ],
     "pokeMenu": true,
     "rowcount": true,
-    "selector": true
+    "selector": true,
+    "pkOverride": ""
   }
   $json$::jsonb
 )

@@ -69,7 +69,7 @@ VALUES (
         "path": "created_at",
         "type": "datetime",
         "locked": false,
-        "visible": true,
+        "visible": false,
         "orderList": 5
       },
       "updated_at": {

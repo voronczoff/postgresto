@@ -156,14 +156,14 @@ VALUES (
         "path": "created_at",
         "type": "datetime",
         "locked": false,
-        "visible": true,
+        "visible": false,
         "orderList": 31
       },
       "created_by": {
         "path": "created_by",
         "type": "text",
         "locked": false,
-        "visible": true,
+        "visible": false,
         "orderList": 32
       },
       "population": {
@@ -185,7 +185,7 @@ VALUES (
         "path": "updated_by",
         "type": "text",
         "locked": false,
-        "visible": true,
+        "visible": false,
         "orderList": 34
       },
       "wikiDataId": {

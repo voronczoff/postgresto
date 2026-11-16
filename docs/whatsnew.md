@@ -1,3 +1,28 @@
+2026-11-16
+Deployment \ Docker: add a prebuilt single-container image on Docker Hub at `voronczoff/postgresto`, for amd64 and arm64.
+
+Improvement \ Database Info: open saved snapshots as JSON.
+
+2026-11-15
+Improvement \ Database Info: show totals for filtered results.
+
+2026-11-14
+Feature \ Records: import CSV, Excel, and JSON files; export records as CSV, Excel, JSON, or SQL; and download large exports in parts. Copy selected codes, invert the selection, and track import and export progress.
+
+Improvement \ Records: choose a row limit and count records.
+
+2026-11-13
+Improvement \ Filters: add list and regular-expression conditions.
+
+2026-11-11
+Improvement \ Records: keep the details pane visible while navigating records and switching tables.
+
+2026-11-10
+Improvement \ Records: highlight field changes in record history while navigating between records.
+
+2026-11-09
+Improvement \ Search: match multiple words independently in quick search.
+
 2026-11-07
 Feature \ View Configurator: format number columns with masks for grouping, decimal precision, percentages, and scientific notation; format dates and timestamps with custom masks, including fractional seconds and timezone offsets. Timezone-less timestamps are treated as UTC. Set per-column alignment; new fields use type-aware alignment and the existing default colors.
 

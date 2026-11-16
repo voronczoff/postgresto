@@ -23,11 +23,13 @@ VALUES (
       "created_at": {
         "path": "created_at",
         "type": "datetime",
+        "visible": false,
         "orderList": 3
       },
       "created_by": {
         "path": "created_by",
         "type": "text",
+        "visible": false,
         "orderList": 5
       },
       "updated_at": {
@@ -38,6 +40,7 @@ VALUES (
       "updated_by": {
         "path": "updated_by",
         "type": "text",
+        "visible": false,
         "orderList": 6
       }
     },
