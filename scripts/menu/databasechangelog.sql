@@ -10,7 +10,7 @@ VALUES (
     "view": "public.databasechangelog|Default",
     "label": "Databasechangelog",
     "parent": "system_tables",
-    "priority": 4
+    "priority": 5
   }
   $json$::jsonb
 )

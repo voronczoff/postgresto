@@ -9,8 +9,10 @@ DROP TABLE IF EXISTS ${appschema}.demo;
 DROP TABLE IF EXISTS ${appschema}.demo_history;
 
 CREATE TABLE postgresto.demo (
-  id text PRIMARY KEY,
-  parent text REFERENCES postgresto.demo (id),
+  id text NOT NULL,
+  id2 integer NOT NULL,
+  id3 boolean NOT NULL,
+  parent text,
   bigint bigint,
   boolean boolean,
   bytea bytea,
@@ -33,7 +35,8 @@ CREATE TABLE postgresto.demo (
   created_at timestamptz NOT NULL DEFAULT now(),
   created_by text,
   updated_at timestamptz NOT NULL DEFAULT now(),
-  updated_by text
+  updated_by text,
+  PRIMARY KEY (id, id2, id3)
 );
 
 -- History snapshots for postgresto.demo (written by postgresto.history_log_changes).
@@ -49,57 +52,265 @@ CREATE TRIGGER demo_trg_log_history
   FOR EACH ROW
   EXECUTE FUNCTION postgresto.history_log_changes();
 
+-- ---------------------------------------------------------------------------
+-- Session-local value generators (pg_temp, dropped automatically).
+-- Every generator is deterministic per seed and covers the whole scale of its
+-- type: random sign x random order of magnitude (uniform over digit counts, so
+-- tiny / medium / huge values are equally likely) + pinned edge cases
+-- (~1% each: min, max, zero, ±smallest step).
+-- ---------------------------------------------------------------------------
 
+-- 63-bit non-negative hash of a seed.
+CREATE OR REPLACE FUNCTION pg_temp.demo_h64(seed text) RETURNS bigint
+LANGUAGE sql IMMUTABLE AS $f$
+  SELECT ('x' || substr(md5(seed), 1, 16))::bit(64)::bigint & 9223372036854775807::bigint
+$f$;
+
+CREATE OR REPLACE FUNCTION pg_temp.demo_neg(seed text) RETURNS boolean
+LANGUAGE sql IMMUTABLE AS $f$
+  SELECT pg_temp.demo_h64(seed || ':s') % 2 = 0
+$f$;
+
+-- Random magnitude with 10^lo .. 10^hi order, strictly below cap.
+CREATE OR REPLACE FUNCTION pg_temp.demo_mag(seed text, lo int, hi int, cap numeric) RETURNS bigint
+LANGUAGE sql IMMUTABLE AS $f$
+  SELECT (
+    pg_temp.demo_h64(seed || ':m')::numeric
+    % least(power(10::numeric, lo + (pg_temp.demo_h64(seed || ':e') % (hi - lo + 1))::int), cap)
+  )::bigint
+$f$;
+
+CREATE OR REPLACE FUNCTION pg_temp.demo_bigint(seed text) RETURNS bigint
+LANGUAGE sql IMMUTABLE AS $f$
+  SELECT (CASE pg_temp.demo_h64(seed || ':k') % 100
+    WHEN 0 THEN '-9223372036854775808'::bigint
+    WHEN 1 THEN '9223372036854775807'::bigint
+    WHEN 2 THEN 0::bigint
+    WHEN 3 THEN -1::bigint
+    WHEN 4 THEN 1::bigint
+    ELSE (CASE WHEN pg_temp.demo_neg(seed) THEN -1 ELSE 1 END)
+         * pg_temp.demo_mag(seed, 1, 19, 9223372036854775808)
+  END)::bigint
+$f$;
+
+CREATE OR REPLACE FUNCTION pg_temp.demo_integer(seed text) RETURNS integer
+LANGUAGE sql IMMUTABLE AS $f$
+  SELECT (CASE pg_temp.demo_h64(seed || ':k') % 100
+    WHEN 0 THEN '-2147483648'::bigint
+    WHEN 1 THEN 2147483647::bigint
+    WHEN 2 THEN 0::bigint
+    WHEN 3 THEN -1::bigint
+    WHEN 4 THEN 1::bigint
+    ELSE (CASE WHEN pg_temp.demo_neg(seed) THEN -1 ELSE 1 END)
+         * pg_temp.demo_mag(seed, 1, 10, 2147483648)
+  END)::integer
+$f$;
+
+CREATE OR REPLACE FUNCTION pg_temp.demo_smallint(seed text) RETURNS smallint
+LANGUAGE sql IMMUTABLE AS $f$
+  SELECT (CASE pg_temp.demo_h64(seed || ':k') % 100
+    WHEN 0 THEN -32768::bigint
+    WHEN 1 THEN 32767::bigint
+    WHEN 2 THEN 0::bigint
+    WHEN 3 THEN -1::bigint
+    WHEN 4 THEN 1::bigint
+    ELSE (CASE WHEN pg_temp.demo_neg(seed) THEN -1 ELSE 1 END)
+         * pg_temp.demo_mag(seed, 1, 5, 32768)
+  END)::smallint
+$f$;
+
+-- numeric(18,4): 0.0001 .. 99999999999999.9999, both signs.
+CREATE OR REPLACE FUNCTION pg_temp.demo_numeric(seed text) RETURNS numeric
+LANGUAGE sql IMMUTABLE AS $f$
+  SELECT (CASE pg_temp.demo_h64(seed || ':k') % 100
+    WHEN 0 THEN '-99999999999999.9999'::numeric
+    WHEN 1 THEN '99999999999999.9999'::numeric
+    WHEN 2 THEN 0::numeric
+    WHEN 3 THEN '-0.0001'::numeric
+    WHEN 4 THEN '0.0001'::numeric
+    ELSE (CASE WHEN pg_temp.demo_neg(seed) THEN -1 ELSE 1 END)
+         * pg_temp.demo_mag(seed, 1, 18, 1000000000000000000) / 10000.0
+  END)::numeric
+$f$;
+
+-- money (int64 cents): ±0.01 .. ±92233720368547758.08
+CREATE OR REPLACE FUNCTION pg_temp.demo_money(seed text) RETURNS money
+LANGUAGE sql IMMUTABLE AS $f$
+  SELECT (CASE pg_temp.demo_h64(seed || ':k') % 100
+    WHEN 0 THEN '-92233720368547758.08'::numeric::money
+    WHEN 1 THEN '92233720368547758.07'::numeric::money
+    WHEN 2 THEN 0::numeric::money
+    WHEN 3 THEN '-0.01'::numeric::money
+    WHEN 4 THEN '0.01'::numeric::money
+    ELSE (
+      (CASE WHEN pg_temp.demo_neg(seed) THEN -1 ELSE 1 END)
+      * pg_temp.demo_mag(seed, 1, 19, 9223372036854775808) / 100.0
+    )::money
+  END)::money
+$f$;
+
+-- real: mantissa 1.000..9.999 x 10^-37..10^37, both signs.
+CREATE OR REPLACE FUNCTION pg_temp.demo_real(seed text) RETURNS real
+LANGUAGE sql IMMUTABLE AS $f$
+  SELECT (CASE pg_temp.demo_h64(seed || ':k') % 100
+    WHEN 0 THEN '-3.4028235e38'::real
+    WHEN 1 THEN '3.4028235e38'::real
+    WHEN 2 THEN 0::real
+    WHEN 3 THEN '1.17549435e-38'::real
+    WHEN 4 THEN '-1.17549435e-38'::real
+    ELSE (
+      (CASE WHEN pg_temp.demo_neg(seed) THEN '-' ELSE '' END)
+      || (1 + pg_temp.demo_h64(seed || ':f') % 9000 / 1000.0)::text
+      || 'e' || (pg_temp.demo_h64(seed || ':x') % 75 - 37)::text
+    )::real
+  END)::real
+$f$;
+
+-- double precision: mantissa 1.000..9.999 x 10^-307..10^307, both signs.
+CREATE OR REPLACE FUNCTION pg_temp.demo_double(seed text) RETURNS double precision
+LANGUAGE sql IMMUTABLE AS $f$
+  SELECT (CASE pg_temp.demo_h64(seed || ':k') % 100
+    WHEN 0 THEN '-1.7976931348623157e308'::double precision
+    WHEN 1 THEN '1.7976931348623157e308'::double precision
+    WHEN 2 THEN 0::double precision
+    WHEN 3 THEN '2.2250738585072014e-308'::double precision
+    WHEN 4 THEN '-2.2250738585072014e-308'::double precision
+    ELSE (
+      (CASE WHEN pg_temp.demo_neg(seed) THEN '-' ELSE '' END)
+      || (1 + pg_temp.demo_h64(seed || ':f') % 9000 / 1000.0)::text
+      || 'e' || (pg_temp.demo_h64(seed || ':x') % 615 - 307)::text
+    )::double precision
+  END)::double precision
+$f$;
+
+-- interval: ±1 µs .. ±~31 years (+ optional months), plus ±178000000 years edges.
+CREATE OR REPLACE FUNCTION pg_temp.demo_interval(seed text) RETURNS interval
+LANGUAGE sql IMMUTABLE AS $f$
+  SELECT (CASE pg_temp.demo_h64(seed || ':k') % 100
+    WHEN 0 THEN interval '-178000000 years'
+    WHEN 1 THEN interval '178000000 years'
+    WHEN 2 THEN interval '0'
+    WHEN 3 THEN interval '-1 microsecond'
+    WHEN 4 THEN interval '1 microsecond'
+    ELSE (CASE WHEN pg_temp.demo_neg(seed) THEN -1 ELSE 1 END) * (
+      pg_temp.demo_mag(seed || ':sec', 1, 9, 1000000000) * interval '1 second'
+      + (pg_temp.demo_h64(seed || ':us') % 1000000) * interval '1 microsecond'
+      + (CASE WHEN pg_temp.demo_h64(seed || ':mo') % 3 = 0
+              THEN pg_temp.demo_h64(seed || ':mm') % 1200 ELSE 0 END) * interval '1 month'
+    )
+  END)::interval
+$f$;
+
+-- date: 2000-01-01 ± up to ~2700 years (BC dates included) + range edges.
+CREATE OR REPLACE FUNCTION pg_temp.demo_date(seed text) RETURNS date
+LANGUAGE sql IMMUTABLE AS $f$
+  SELECT (CASE pg_temp.demo_h64(seed || ':k') % 100
+    WHEN 0 THEN '4714-11-24 BC'::date
+    WHEN 1 THEN '5874897-12-31'::date
+    WHEN 2 THEN date '1970-01-01'
+    WHEN 3 THEN date '2000-01-01'
+    WHEN 4 THEN date '2099-12-31'
+    ELSE date '2000-01-01'
+         + ((CASE WHEN pg_temp.demo_neg(seed) THEN -1 ELSE 1 END)
+            * pg_temp.demo_mag(seed, 1, 6, 1000000))::int
+  END)::date
+$f$;
+
+-- time: 1 s .. 24 h, with microseconds.
+CREATE OR REPLACE FUNCTION pg_temp.demo_time(seed text) RETURNS time
+LANGUAGE sql IMMUTABLE AS $f$
+  SELECT (CASE pg_temp.demo_h64(seed || ':k') % 100
+    WHEN 0 THEN time '00:00:00'
+    WHEN 1 THEN time '23:59:59.999999'
+    WHEN 2 THEN time '24:00:00'
+    ELSE time '00:00:00'
+         + pg_temp.demo_mag(seed, 1, 5, 86400) * interval '1 second'
+         + (pg_temp.demo_h64(seed || ':us') % 1000000) * interval '1 microsecond'
+  END)::time
+$f$;
+
+-- timestamp: 2000-01-01 ± seconds of 10^1..10^11 (≈ ±3000 years) + range edges.
+CREATE OR REPLACE FUNCTION pg_temp.demo_timestamp(seed text) RETURNS timestamp
+LANGUAGE sql IMMUTABLE AS $f$
+  SELECT (CASE pg_temp.demo_h64(seed || ':k') % 100
+    WHEN 0 THEN '4714-11-24 00:00:00 BC'::timestamp
+    WHEN 1 THEN '294276-12-31 23:59:59.999999'::timestamp
+    WHEN 2 THEN timestamp '1970-01-01 00:00:00'
+    WHEN 3 THEN timestamp '2000-01-01 00:00:00'
+    ELSE timestamp '2000-01-01 00:00:00'
+         + ((CASE WHEN pg_temp.demo_neg(seed) THEN -1 ELSE 1 END)
+            * pg_temp.demo_mag(seed, 1, 11, 100000000000)) * interval '1 second'
+         + (pg_temp.demo_h64(seed || ':us') % 1000000) * interval '1 microsecond'
+  END)::timestamp
+$f$;
+
+CREATE OR REPLACE FUNCTION pg_temp.demo_timestamptz(seed text) RETURNS timestamptz
+LANGUAGE sql IMMUTABLE AS $f$
+  SELECT (CASE pg_temp.demo_h64(seed || ':k') % 100
+    WHEN 0 THEN '4714-11-25 00:00:00+00 BC'::timestamptz
+    WHEN 1 THEN '294276-12-30 23:59:59.999999+00'::timestamptz
+    WHEN 2 THEN timestamptz '1970-01-01 00:00:00+00'
+    WHEN 3 THEN timestamptz '2000-01-01 00:00:00+00'
+    ELSE timestamptz '2000-01-01 00:00:00+00'
+         + ((CASE WHEN pg_temp.demo_neg(seed) THEN -1 ELSE 1 END)
+            * pg_temp.demo_mag(seed, 1, 11, 100000000000)) * interval '1 second'
+         + (pg_temp.demo_h64(seed || ':us') % 1000000) * interval '1 microsecond'
+  END)::timestamptz
+$f$;
+
+-- JSON-safe number (exact in JS doubles): ±0.01 .. ±99999999999.99
+CREATE OR REPLACE FUNCTION pg_temp.demo_jnum(seed text) RETURNS numeric
+LANGUAGE sql IMMUTABLE AS $f$
+  SELECT (CASE pg_temp.demo_h64(seed || ':k') % 100
+    WHEN 0 THEN 0::numeric
+    WHEN 1 THEN '99999999999.99'::numeric
+    WHEN 2 THEN '-99999999999.99'::numeric
+    ELSE (CASE WHEN pg_temp.demo_neg(seed) THEN -1 ELSE 1 END)
+         * pg_temp.demo_mag(seed, 1, 13, 10000000000000) / 100.0
+  END)::numeric
+$f$;
 
 -- 1000 demo rows in a natural 5-level org tree (all depths present).
 -- Fan-out is uneven (squared hash → busier early siblings). Roots 4–5 have
 -- no children (leaf orgs). Useful for recursive tree, search, sort, filter,
 -- timezone, and jsonb typed-field scenarios.
 --
---   L1  orgs        1–5      (DEMO-0004 / DEMO-0005 are childless roots)
+--   L1  orgs        1–5      (rows 4–5 are childless roots)
 --   L2  divisions   6–50     (parents only among fertile roots 1–3)
 --   L3  regions     51–200
 --   L4  teams       201–500
 --   L5  tasks       501–1000
+-- IDs repeat in groups of 20; id2 cycles from 1–10 and id3 alternates in pairs.
+-- Every (id, id2) pair appears once with each id3 value.
 INSERT INTO postgresto.demo (
-  id, parent,
+  id, id2, id3, parent,
   bigint, boolean, bytea, char, date, double_precision, integer, interval,
   money, numeric, real, smallint, text, time, timestamp, timestamptz,
   uuid, varchar, jsonb,
   created_at, created_by, updated_at, updated_by
 )
 SELECT
-  'DEMO-' || lpad(i::text, 4, '0'),
+  'DEMO-' || lpad(((i - 1) / 20 + 1)::text, 4, '0'),
+  ((i - 1) % 10 + 1)::integer,
+  ((i - 1) / 10 % 2 = 1),
   CASE
-    WHEN depth.lvl = 1 THEN NULL
-    ELSE 'DEMO-' || lpad(
-      (
-        depth.plo
-        + least(
-            depth.pspan - 1,
-            floor(power((h.h1 % 10000)::numeric / 10000.0, 2) * depth.pspan)::int
-          )
-      )::text,
-      4,
-      '0'
-    )
+    WHEN parent_key.parent_i IS NULL THEN NULL
+    ELSE 'DEMO-' || lpad(((parent_key.parent_i - 1) / 20 + 1)::text, 4, '0')
+      || '|' || ((parent_key.parent_i - 1) % 10 + 1)::text
+      || '|' || ((parent_key.parent_i - 1) / 10 % 2 = 1)::text
   END,
-  ((h.h1::bigint * 1000000 + h.h2::bigint) % 9223372036854775807)::bigint AS bigint,
+  pg_temp.demo_bigint(i::text || ':bigint') AS bigint,
   (h.h1 % 2 = 0) AS boolean,
   decode(substr(md5(i::text || ':bytea'), 1, 12), 'hex') AS bytea,
   chr(65 + (h.h1 % 26))::char AS char,
-  CASE
-    WHEN i % 53 = 0 THEN date '1970-01-01'
-    WHEN i % 59 = 0 THEN date '2099-12-31'
-    ELSE date '2018-01-01' + ((h.h2 % 2800) || ' days')::interval
-  END AS date,
-  (((h.h3 % 1000000) - 200000) + ((h.h1 % 10000)::numeric / 10000.0))::double precision AS double_precision,
-  (h.h1 % 2147483647)::integer AS integer,
-  (((h.h2 % 180) * interval '1 day') + ((h.h1 % 86399) * interval '1 second')) AS interval,
-  (((h.h3 % 1000000) - 200000) + ((h.h1 % 10000)::numeric / 10000.0))::numeric(14, 4)::money AS money,
-  (((h.h3 % 1000000) - 200000) + ((h.h1 % 10000)::numeric / 10000.0))::numeric(14, 4) AS numeric,
-  (((h.h1 % 10000)::real) / 100.0) AS real,
-  ((h.h1 % 32768) - 16384)::smallint AS smallint,
+  pg_temp.demo_date(i::text || ':date') AS date,
+  pg_temp.demo_double(i::text || ':double') AS double_precision,
+  pg_temp.demo_integer(i::text || ':integer') AS integer,
+  pg_temp.demo_interval(i::text || ':interval') AS interval,
+  pg_temp.demo_money(i::text || ':money') AS money,
+  pg_temp.demo_numeric(i::text || ':numeric') AS numeric,
+  pg_temp.demo_real(i::text || ':real') AS real,
+  pg_temp.demo_smallint(i::text || ':smallint') AS smallint,
   CASE
     WHEN i % 40 = 0 THEN 'Shared catalog sample'
     WHEN i % 73 = 0 THEN 'Café résumé — Zürich / São Paulo'
@@ -114,9 +325,9 @@ SELECT
         ELSE w.task
       END
   END AS text,
-  (time '00:00:00' + ((h.h2 % 86400) * interval '1 second')) AS time,
-  (timestamp '2020-01-01 00:00:00' + ((h.h2 % 2000) * interval '1 day') + ((h.h1 % 24) * interval '1 hour')) AS timestamp,
-  t.col_timestamptz AS timestamptz,
+  pg_temp.demo_time(i::text || ':time') AS time,
+  pg_temp.demo_timestamp(i::text || ':timestamp') AS timestamp,
+  pg_temp.demo_timestamptz(i::text || ':timestamptz') AS timestamptz,
   ('3464e8d7-cbc3-41b5-940d-' || lpad((i % 1000000000000)::text, 12, '0'))::uuid AS uuid,
   w.city || '-' || lpad((h.h3 % 10000)::text, 4, '0') AS varchar,
   payload.sample_json,
@@ -151,6 +362,15 @@ CROSS JOIN LATERAL (
     (('x' || substr(md5(i::text || ':b'), 1, 8))::bit(32)::bigint % 2147483647)::int AS h2,
     (('x' || substr(md5(i::text || ':c'), 1, 8))::bit(32)::bigint % 2147483647)::int AS h3
 ) AS h
+CROSS JOIN LATERAL (
+  SELECT CASE
+    WHEN depth.lvl = 1 THEN NULL::integer
+    ELSE depth.plo + least(
+      depth.pspan - 1,
+      floor(power((h.h1 % 10000)::numeric / 10000.0, 2) * depth.pspan)::int
+    )
+  END AS parent_i
+) AS parent_key
 CROSS JOIN LATERAL (
   SELECT
     (ARRAY[
@@ -220,134 +440,71 @@ CROSS JOIN LATERAL (
 ) AS w
 CROSS JOIN LATERAL (
   SELECT
-    (ARRAY[0, 7, 123, 456, 999])[1 + (h.h3 % 5)] AS ms
-) AS ms
-CROSS JOIN LATERAL (
-  SELECT
-    (
-      to_char(
-        timestamp '2020-03-15 09:30:00'
-          + ((h.h2 % 2000) * interval '1 day')
-          + ((h.h1 % 24) * interval '1 hour')
-          + ((h.h3 % 60) * interval '1 minute')
-          + (ms.ms || ' milliseconds')::interval,
-        'YYYY-MM-DD HH24:MI:SS.MS'
-      )
-      || CASE (h.h1 % 8)
-           WHEN 0 THEN '+00:00'
-           WHEN 1 THEN '+03:00'
-           WHEN 2 THEN '-05:00'
-           WHEN 3 THEN '+09:00'
-           WHEN 4 THEN '+05:30'
-           WHEN 5 THEN '-08:00'
-           WHEN 6 THEN '+01:00'
-           ELSE '-03:30'
-         END
-    )::timestamptz AS col_timestamptz
-) AS t
-CROSS JOIN LATERAL (
-  SELECT
-    timestamptz '2019-01-01 00:00:00+00'
-      + (h.h1 % 2190) * interval '1 day'
-      + (h.h2 % 86400) * interval '1 second' AS created_at,
     timestamptz '2019-01-01 00:00:00+00'
       + (h.h1 % 2190) * interval '1 day'
       + (h.h2 % 86400) * interval '1 second'
+      + (h.h3 % 1000000) * interval '1 microsecond' AS created_at,
+    timestamptz '2019-01-01 00:00:00+00'
+      + (h.h1 % 2190) * interval '1 day'
+      + (h.h2 % 86400) * interval '1 second'
+      + (h.h3 % 1000000) * interval '1 microsecond'
       + (h.h3 % 365) * interval '1 day' AS updated_at
 ) AS audit
 CROSS JOIN LATERAL (
   SELECT
-    CASE
-      WHEN i % 40 = 0 THEN 'Shared catalog sample'
-      WHEN i % 73 = 0 THEN 'Café résumé — Zürich / São Paulo'
-      WHEN i % 91 = 0 THEN 'Line with "quotes", commas, & ampersands'
-      WHEN i IN (4, 5) THEN w.organization || ' (standalone)'
-      ELSE
-        CASE depth.lvl
-          WHEN 1 THEN w.organization
-          WHEN 2 THEN w.division
-          WHEN 3 THEN w.region_name || ' (' || w.city || ')'
-          WHEN 4 THEN w.person || ' — ' || w.project
-          ELSE w.task
-        END
-    END AS text_value,
-    CASE
-      WHEN i % 17 = 0 THEN NULL
-      ELSE (h.h1 % 2 = 0)
-    END AS bool_value,
-    (((h.h3 % 1000000) - 200000) + ((h.h1 % 10000)::numeric / 10000.0))::numeric(14, 4) AS number_value,
-    CASE
-      WHEN i % 53 = 0 THEN date '1970-01-01'
-      WHEN i % 59 = 0 THEN date '2099-12-31'
-      ELSE date '2018-01-01' + ((h.h2 % 2800) || ' days')::interval
-    END AS date_value,
-    t.col_timestamptz AS datetime_value,
-    CASE
-      WHEN i = 1 THEN jsonb_build_array(
-        jsonb_build_array(w.task, (((h.h3 % 1000000) - 200000) / 100.0)),
-        jsonb_build_array((h.h1 % 2 = 0), date '2018-01-01' + ((h.h2 % 2800) || ' days')::interval, t.col_timestamptz),
-        jsonb_build_array(w.city, w.person)
-      )
-      ELSE jsonb_build_array(
-        w.task,
-        (h.h1 % 2 = 0),
-        (((h.h3 % 1000000) - 200000) / 100.0),
-        date '2018-01-01' + ((h.h2 % 2800) || ' days')::interval,
-        t.col_timestamptz
-      )
-    END AS array_value
-) AS typed
-CROSS JOIN LATERAL (
-  SELECT
     jsonb_build_object(
       'text', w.city || ' / ' || COALESCE(w.organization, 'Demo'),
-      'number', (h.h1 % 100) + 1,
+      'number', pg_temp.demo_jnum(i::text || ':n1'),
       'boolean', (h.h1 % 2 = 0),
       'date', date '2026-11-10' + ((h.h2 % 30) || ' days')::interval,
       'datetime', (
         to_char(
           timestamp '2026-11-10 05:13:00'
             + ((h.h3 % 48) * interval '1 hour')
-            + ((h.h2 % 60) * interval '1 minute'),
-          'YYYY-MM-DD"T"HH24:MI:SS"Z"'
+            + ((h.h2 % 60) * interval '1 minute')
+            + ((h.h1 % 1000000) * interval '1 microsecond'),
+          'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
         )::timestamp
       )::timestamptz,
       'object', jsonb_build_object(
         'text', w.person || ' — ' || w.project,
-        'number', ((((h.h3 % 1000) + 1)::numeric) / 10.0),
+        'number', pg_temp.demo_jnum(i::text || ':n2'),
         'boolean', (h.h2 % 2 = 0),
         'date', date '2026-01-01' + ((h.h1 % 45) || ' days')::interval,
         'datetime', (
           to_char(
             timestamp '2026-01-01 12:00:00'
               + ((h.h1 % 24) * interval '1 hour')
-              + ((h.h3 % 60) * interval '1 minute'),
-            'YYYY-MM-DD"T"HH24:MI:SS"Z"'
+              + ((h.h3 % 60) * interval '1 minute')
+              + ((h.h2 % 1000000) * interval '1 microsecond'),
+            'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
           )::timestamp
         )::timestamptz,
         'object', jsonb_build_object(
           'text', 'Nested ' || COALESCE(w.task, 'update'),
-          'number', ((h.h1 % 50) + 1)::numeric,
+          'number', pg_temp.demo_jnum(i::text || ':n3'),
           'boolean', (h.h3 % 2 = 0),
           'date', date '2025-12-31' + ((h.h2 % 10) || ' days')::interval,
           'datetime', (
             to_char(
               timestamp '2025-12-31 23:59:59'
-                + ((h.h1 % 12) * interval '1 hour'),
-              'YYYY-MM-DD"T"HH24:MI:SS"Z"'
+                + ((h.h1 % 12) * interval '1 hour')
+                + ((h.h3 % 1000000) * interval '1 microsecond'),
+              'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
             )::timestamp
           )::timestamptz,
           'object', jsonb_build_object('text', 'Deepest ' || w.city),
           'array', jsonb_build_array(
             w.city || ' notes',
-            (h.h1 % 7) + 1,
+            pg_temp.demo_jnum(i::text || ':n4'),
             (h.h2 % 2 = 0),
             date '2026-02-02' + ((h.h3 % 20) || ' days')::interval,
             (
               to_char(
                 timestamp '2026-02-02 08:30:00'
-                  + ((h.h2 % 6) * interval '1 hour'),
-                'YYYY-MM-DD"T"HH24:MI:SS"Z"'
+                  + ((h.h2 % 6) * interval '1 hour')
+                  + ((h.h1 % 1000000) * interval '1 microsecond'),
+                'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
               )::timestamp
             )::timestamptz,
             jsonb_build_object('text', 'Object near ' || w.city),
@@ -356,14 +513,15 @@ CROSS JOIN LATERAL (
         ),
         'array', jsonb_build_array(
           w.city || ' update',
-          (h.h2 % 120) + 1,
+          pg_temp.demo_jnum(i::text || ':n5'),
           (h.h1 % 2 = 0),
           date '2026-03-03' + ((h.h3 % 15) || ' days')::interval,
           (
             to_char(
               timestamp '2026-03-03 09:00:00'
-                + ((h.h1 % 8) * interval '1 hour'),
-              'YYYY-MM-DD"T"HH24:MI:SS"Z"'
+                + ((h.h1 % 8) * interval '1 hour')
+                + ((h.h2 % 1000000) * interval '1 microsecond'),
+              'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
             )::timestamp
           )::timestamptz,
           jsonb_build_object('text', 'Array item for ' || w.person),
@@ -372,40 +530,40 @@ CROSS JOIN LATERAL (
       ),
       'array', jsonb_build_array(
         w.task,
-        (h.h2 % 3000) + 1,
+        pg_temp.demo_jnum(i::text || ':n6'),
         (h.h3 % 2 = 0),
         date '2026-04-04' + ((h.h1 % 18) || ' days')::interval,
         (
           to_char(
             timestamp '2026-04-04 10:00:00'
-              + ((h.h2 % 10) * interval '1 hour'),
-            'YYYY-MM-DD"T"HH24:MI:SS"Z"'
+              + ((h.h2 % 10) * interval '1 hour')
+              + ((h.h3 % 1000000) * interval '1 microsecond'),
+            'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
           )::timestamp
         )::timestamptz,
         jsonb_build_object(
           'text', w.person || ' / ' || w.project,
-          'number', ((h.h3 % 25) + 1)::numeric,
+          'number', pg_temp.demo_jnum(i::text || ':n7'),
           'boolean', (h.h1 % 2 = 0),
           'date', date '2026-05-05' + ((h.h2 % 30) || ' days')::interval,
           'datetime', (
             to_char(
               timestamp '2026-05-05 11:00:00'
-                + ((h.h3 % 12) * interval '1 hour'),
-              'YYYY-MM-DD"T"HH24:MI:SS"Z"'
+                + ((h.h3 % 12) * interval '1 hour')
+                + ((h.h1 % 1000000) * interval '1 microsecond'),
+              'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
             )::timestamp
           )::timestamptz,
           'object', jsonb_build_object('text', 'Nested object in ' || w.city),
           'array', jsonb_build_array(w.region_name || ' lookup')
         ),
-        jsonb_build_array(w.city || ' nested', (h.h1 % 50) + 1, (h.h2 % 2 = 0), jsonb_build_object('text', w.organization || ' inline'))
+        jsonb_build_array(w.city || ' nested', pg_temp.demo_jnum(i::text || ':n8'), (h.h2 % 2 = 0), jsonb_build_object('text', w.organization || ' inline'))
       )
     ) AS sample_json
 ) AS payload;
 
 -- History churn: 3–7 UPDATEs per row, each changing random PostgreSQL and JSONB fields.
 -- DEMO-0001 gets 50 UPDATEs.
--- Wait until the clock millisecond advances: history $transactionDate is
--- millisecond-precision, so same-ms events sort ambiguously.
 DO $history_seed$
 DECLARE
   rec record;
@@ -415,18 +573,12 @@ DECLARE
   h1 int;
   h2 int;
   h3 int;
+  sd text;
   author text;
   sample_text text;
-  sample_bigint bigint;
-  sample_integer integer;
-  sample_smallint smallint;
-  sample_number numeric;
-  sample_bool boolean;
   sample_date date;
   sample_datetime timestamptz;
-  sample_interval interval;
-  sample_time time;
-  sample_timestamp timestamp;
+  row_key text;
   field_name text;
   field_path text[];
   field_kind text;
@@ -435,7 +587,12 @@ DECLARE
   json_change_count int;
   selected_pg_fields text[];
   selected_json_fields text[];
-  prev_ms text;
+  event_ts timestamptz;
+  event_ts_text text;
+  history_id_suffix text;
+  generated_history_id text;
+  randomized_history_id text;
+  seen_history_ids text[];
   pg_fields text[] := ARRAY[
     'bigint', 'boolean', 'bytea', 'char', 'date', 'double_precision',
     'integer', 'interval', 'money', 'numeric', 'real', 'smallint', 'text',
@@ -471,42 +628,73 @@ DECLARE
   ];
 BEGIN
   FOR rec IN
-    SELECT id
+    SELECT id, id2, id3
     FROM postgresto.demo
-    ORDER BY id
+    ORDER BY id, id2, id3
   LOOP
+    row_key := rec.id || '|' || rec.id2::text || '|' || rec.id3::text;
+
+    SELECT COALESCE(array_agg(id), ARRAY[]::text[])
+    INTO seen_history_ids
+    FROM postgresto.demo_history
+    WHERE id LIKE row_key || '|%';
+
+    -- Randomize the CREATE snapshot too; INSERT history was initially logged
+    -- with the real clock by the shared history trigger.
+    SELECT id INTO generated_history_id
+    FROM postgresto.demo_history
+    WHERE id LIKE row_key || '|%'
+      AND jsondata->>'$operationType' = 'CREATE'
+    LIMIT 1;
+
+    IF generated_history_id IS NOT NULL THEN
+      event_ts := timestamptz '2020-01-01 00:00:00+00'
+        + ((('x' || substr(md5(row_key || ':create:a'), 1, 8))::bit(32)::bigint % 365)) * interval '1 day'
+        + ((('x' || substr(md5(row_key || ':create:b'), 1, 8))::bit(32)::bigint % 86400)) * interval '1 second'
+        + ((('x' || substr(md5(row_key || ':create:c'), 1, 8))::bit(32)::bigint % 1000000)) * interval '1 microsecond';
+      event_ts_text := to_char(
+        event_ts AT TIME ZONE 'UTC',
+        'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
+      );
+      history_id_suffix := to_char(
+        event_ts AT TIME ZONE 'UTC',
+        'YYYYMMDDHH24MISSUS'
+      );
+      randomized_history_id := row_key || '|' || history_id_suffix;
+
+      UPDATE postgresto.demo_history
+      SET id = randomized_history_id,
+          jsondata = jsondata || jsonb_build_object('$transactionDate', event_ts_text)
+      WHERE id = generated_history_id;
+
+      seen_history_ids := array_append(seen_history_ids, randomized_history_id);
+    END IF;
+
     SELECT d.* INTO snap
     FROM postgresto.demo d
-    WHERE d.id = rec.id;
+    WHERE d.id = rec.id AND d.id2 = rec.id2 AND d.id3 = rec.id3;
 
     steps := CASE
-      WHEN rec.id = 'DEMO-0001' THEN 50
-      ELSE 3 + (('x' || substr(md5(rec.id || ':versions'), 1, 8))::bit(32)::bigint % 5)::int
+      WHEN rec.id = 'DEMO-0001' AND rec.id2 = 1 AND rec.id3 = false THEN 50
+      ELSE 3 + (('x' || substr(md5(row_key || ':versions'), 1, 8))::bit(32)::bigint % 5)::int
     END;
 
     FOR step IN 1..steps LOOP
-      h1 := (('x' || substr(md5(rec.id || ':u:' || step::text || ':a'), 1, 8))::bit(32)::bigint % 2147483647)::int;
-      h2 := (('x' || substr(md5(rec.id || ':u:' || step::text || ':b'), 1, 8))::bit(32)::bigint % 2147483647)::int;
-      h3 := (('x' || substr(md5(rec.id || ':u:' || step::text || ':c'), 1, 8))::bit(32)::bigint % 2147483647)::int;
+      h1 := (('x' || substr(md5(row_key || ':u:' || step::text || ':a'), 1, 8))::bit(32)::bigint % 2147483647)::int;
+      h2 := (('x' || substr(md5(row_key || ':u:' || step::text || ':b'), 1, 8))::bit(32)::bigint % 2147483647)::int;
+      h3 := (('x' || substr(md5(row_key || ':u:' || step::text || ':c'), 1, 8))::bit(32)::bigint % 2147483647)::int;
+      sd := row_key || ':u:' || step::text;
       author := authors[1 + (h1 % array_length(authors, 1))];
       sample_text := tasks[1 + (h3 % array_length(tasks, 1))] || ' #' || step;
-      sample_bigint := ((h1::bigint * 1000000 + h2::bigint) % 9223372036854775807)::bigint;
-      sample_integer := h1 % 2147483647;
-      sample_smallint := ((h2 % 32768) - 16384)::smallint;
-      sample_number := (((h3 % 1000000) - 500000) + ((h1 % 10000)::numeric / 10000.0))::numeric(14, 4);
-      sample_bool := h1 % 2 = 0;
+      -- ISO-friendly values for jsonb date/datetime fields (typed columns use pg_temp.demo_* instead).
       sample_date := date '2000-01-01' + ((h2 % 18000) || ' days')::interval;
-      sample_interval := make_interval(days => h1 % 3650, secs => h2 % 86400);
-      sample_time := time '00:00:00' + (h1 % 86400) * interval '1 second';
-      sample_timestamp := timestamp '2000-01-01 00:00:00'
-        + (h2 % 20000) * interval '1 day'
-        + (h3 % 86400) * interval '1 second';
       sample_datetime := (
         to_char(
           timestamp '2000-01-01 09:30:00'
             + ((h2 % 18000) * interval '1 day')
-            + ((h1 % 24) * interval '1 hour'),
-          'YYYY-MM-DD HH24:MI:SS.MS'
+            + ((h1 % 24) * interval '1 hour')
+            + ((h3 % 1000000) * interval '1 microsecond'),
+          'YYYY-MM-DD HH24:MI:SS.US'
         )
         || CASE (h3 % 4)
              WHEN 0 THEN '+00:00'
@@ -522,62 +710,59 @@ BEGIN
       FROM (
         SELECT candidate AS field_name
         FROM unnest(pg_fields) AS fields(candidate)
-        ORDER BY md5(rec.id || ':' || step::text || ':pg:' || candidate)
+        ORDER BY md5(row_key || ':' || step::text || ':pg:' || candidate)
         LIMIT pg_change_count
       ) AS chosen;
 
       FOREACH field_name IN ARRAY selected_pg_fields LOOP
+        -- NULLIF/COALESCE: if the generated value equals the current one, take the :alt draw so the UPDATE really changes the field.
         CASE field_name
-          WHEN 'bigint' THEN
-            snap.bigint := CASE WHEN sample_bigint = snap.bigint THEN sample_bigint + 1 ELSE sample_bigint END;
+          WHEN 'bigint' THEN snap.bigint := COALESCE(
+            NULLIF(pg_temp.demo_bigint(sd || ':bigint'), snap.bigint),
+            pg_temp.demo_bigint(sd || ':bigint:alt'));
           WHEN 'boolean' THEN snap.boolean := NOT snap.boolean;
-          WHEN 'bytea' THEN snap.bytea := decode(md5(rec.id || ':' || step::text || ':bytea'), 'hex');
+          WHEN 'bytea' THEN snap.bytea := decode(md5(row_key || ':' || step::text || ':bytea'), 'hex');
           WHEN 'char' THEN snap.char := chr(65 + ((ascii(snap.char)::int - 65 + 1 + (h1 % 25)) % 26))::char(1);
-          WHEN 'date' THEN snap.date := CASE WHEN sample_date = snap.date THEN sample_date + 1 ELSE sample_date END;
-          WHEN 'double_precision' THEN snap.double_precision := CASE
-            WHEN sample_number::double precision = snap.double_precision THEN sample_number::double precision + 1
-            ELSE sample_number::double precision
-          END;
-          WHEN 'integer' THEN snap.integer := CASE
-            WHEN sample_integer = snap.integer THEN ((sample_integer::bigint + 1) % 2147483647)::integer
-            ELSE sample_integer
-          END;
-          WHEN 'interval' THEN snap.interval := CASE
-            WHEN sample_interval = snap.interval THEN sample_interval + interval '1 second'
-            ELSE sample_interval
-          END;
-          WHEN 'money' THEN snap.money := CASE
-            WHEN sample_number::money = snap.money THEN sample_number::money + 1::money
-            ELSE sample_number::money
-          END;
-          WHEN 'numeric' THEN snap.numeric := CASE
-            WHEN sample_number = snap.numeric THEN sample_number + 1
-            ELSE sample_number
-          END;
-          WHEN 'real' THEN snap.real := CASE
-            WHEN sample_number::real = snap.real THEN sample_number::real + 0.1::real
-            ELSE sample_number::real
-          END;
-          WHEN 'smallint' THEN snap.smallint := CASE
-            WHEN sample_smallint = snap.smallint THEN ((sample_smallint::int + 1 + 32768) % 65536 - 32768)::smallint
-            ELSE sample_smallint
-          END;
+          WHEN 'date' THEN snap.date := COALESCE(
+            NULLIF(pg_temp.demo_date(sd || ':date'), snap.date),
+            pg_temp.demo_date(sd || ':date:alt'));
+          WHEN 'double_precision' THEN snap.double_precision := COALESCE(
+            NULLIF(pg_temp.demo_double(sd || ':double'), snap.double_precision),
+            pg_temp.demo_double(sd || ':double:alt'));
+          WHEN 'integer' THEN snap.integer := COALESCE(
+            NULLIF(pg_temp.demo_integer(sd || ':integer'), snap.integer),
+            pg_temp.demo_integer(sd || ':integer:alt'));
+          WHEN 'interval' THEN snap.interval := COALESCE(
+            NULLIF(pg_temp.demo_interval(sd || ':interval'), snap.interval),
+            pg_temp.demo_interval(sd || ':interval:alt'));
+          WHEN 'money' THEN snap.money := COALESCE(
+            NULLIF(pg_temp.demo_money(sd || ':money'), snap.money),
+            pg_temp.demo_money(sd || ':money:alt'));
+          WHEN 'numeric' THEN snap.numeric := COALESCE(
+            NULLIF(pg_temp.demo_numeric(sd || ':numeric'), snap.numeric),
+            pg_temp.demo_numeric(sd || ':numeric:alt'));
+          WHEN 'real' THEN snap.real := COALESCE(
+            NULLIF(pg_temp.demo_real(sd || ':real'), snap.real),
+            pg_temp.demo_real(sd || ':real:alt'));
+          WHEN 'smallint' THEN snap.smallint := COALESCE(
+            NULLIF(pg_temp.demo_smallint(sd || ':smallint'), snap.smallint),
+            pg_temp.demo_smallint(sd || ':smallint:alt'));
           WHEN 'text' THEN snap.text := sample_text;
-          WHEN 'time' THEN snap.time := CASE WHEN sample_time = snap.time THEN sample_time + interval '1 second' ELSE sample_time END;
-          WHEN 'timestamp' THEN snap.timestamp := CASE
-            WHEN sample_timestamp = snap.timestamp THEN sample_timestamp + interval '1 second'
-            ELSE sample_timestamp
-          END;
-          WHEN 'timestamptz' THEN snap.timestamptz := CASE
-            WHEN sample_datetime = snap.timestamptz THEN sample_datetime + interval '1 second'
-            ELSE sample_datetime
-          END;
+          WHEN 'time' THEN snap.time := COALESCE(
+            NULLIF(pg_temp.demo_time(sd || ':time'), snap.time),
+            pg_temp.demo_time(sd || ':time:alt'));
+          WHEN 'timestamp' THEN snap.timestamp := COALESCE(
+            NULLIF(pg_temp.demo_timestamp(sd || ':timestamp'), snap.timestamp),
+            pg_temp.demo_timestamp(sd || ':timestamp:alt'));
+          WHEN 'timestamptz' THEN snap.timestamptz := COALESCE(
+            NULLIF(pg_temp.demo_timestamptz(sd || ':timestamptz'), snap.timestamptz),
+            pg_temp.demo_timestamptz(sd || ':timestamptz:alt'));
           WHEN 'uuid' THEN snap.uuid := (
-            substr(md5(rec.id || ':' || step::text || ':uuid'), 1, 8) || '-' ||
-            substr(md5(rec.id || ':' || step::text || ':uuid'), 9, 4) || '-' ||
-            substr(md5(rec.id || ':' || step::text || ':uuid'), 13, 4) || '-' ||
-            substr(md5(rec.id || ':' || step::text || ':uuid'), 17, 4) || '-' ||
-            substr(md5(rec.id || ':' || step::text || ':uuid'), 21, 12)
+            substr(md5(row_key || ':' || step::text || ':uuid'), 1, 8) || '-' ||
+            substr(md5(row_key || ':' || step::text || ':uuid'), 9, 4) || '-' ||
+            substr(md5(row_key || ':' || step::text || ':uuid'), 13, 4) || '-' ||
+            substr(md5(row_key || ':' || step::text || ':uuid'), 17, 4) || '-' ||
+            substr(md5(row_key || ':' || step::text || ':uuid'), 21, 12)
           )::uuid;
           WHEN 'varchar' THEN snap.varchar := left(snap.varchar || '-' || step, 255);
         END CASE;
@@ -589,7 +774,7 @@ BEGIN
       FROM (
         SELECT candidate AS field_name
         FROM unnest(json_fields) AS fields(candidate)
-        ORDER BY md5(rec.id || ':' || step::text || ':json:' || candidate)
+        ORDER BY md5(row_key || ':' || step::text || ':json:' || candidate)
         LIMIT json_change_count
       ) AS chosen;
 
@@ -599,10 +784,7 @@ BEGIN
         IF field_kind = 'text' OR field_kind = '0' THEN
           field_value := to_jsonb(COALESCE(snap.jsonb #>> field_path, sample_text) || ' #' || step || ' ' || author);
         ELSIF field_kind = 'number' OR field_kind = '1' THEN
-          field_value := to_jsonb(CASE
-            WHEN (snap.jsonb #>> field_path)::numeric = sample_number THEN sample_number + 1
-            ELSE sample_number
-          END);
+          field_value := to_jsonb(pg_temp.demo_jnum(sd || ':jn:' || field_name));
         ELSIF field_kind = 'boolean' OR field_kind = '2' THEN
           field_value := to_jsonb(NOT (snap.jsonb #>> field_path)::boolean);
         ELSIF field_kind = 'date' OR field_kind = '3' THEN
@@ -631,12 +813,40 @@ BEGIN
          snap.real, snap.smallint, snap.text, snap.time, snap.timestamp,
          snap.timestamptz, snap.uuid, snap.varchar, snap.jsonb, snap.created_at,
          snap.created_by, snap.updated_at, snap.updated_by)
-      WHERE id = rec.id;
+      WHERE id = rec.id AND id2 = rec.id2 AND id3 = rec.id3;
 
-      prev_ms := to_char(clock_timestamp(), 'YYYYMMDDHH24MISSMS');
-      LOOP
-        EXIT WHEN to_char(clock_timestamp(), 'YYYYMMDDHH24MISSMS') <> prev_ms;
-      END LOOP;
+      -- Spread events across time while preserving the order of the actual
+      -- updates. Independently randomized timestamps can make an older
+      -- snapshot appear to be the current value when history is sorted.
+      SELECT id INTO generated_history_id
+      FROM postgresto.demo_history
+      WHERE id LIKE row_key || '|%'
+        AND NOT (id = ANY(seen_history_ids))
+      ORDER BY id DESC
+      LIMIT 1;
+
+      IF generated_history_id IS NOT NULL THEN
+        event_ts := event_ts
+          + (1 + h1 % 30) * interval '1 day'
+          + (h2 % 86400) * interval '1 second'
+          + ((h3 % 1000000) + step) * interval '1 microsecond';
+        event_ts_text := to_char(
+          event_ts AT TIME ZONE 'UTC',
+          'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
+        );
+        history_id_suffix := to_char(
+          event_ts AT TIME ZONE 'UTC',
+          'YYYYMMDDHH24MISSUS'
+        );
+        randomized_history_id := row_key || '|' || history_id_suffix;
+
+        UPDATE postgresto.demo_history
+        SET id = randomized_history_id,
+            jsondata = jsondata || jsonb_build_object('$transactionDate', event_ts_text)
+        WHERE id = generated_history_id;
+
+        seen_history_ids := array_append(seen_history_ids, randomized_history_id);
+      END IF;
     END LOOP;
   END LOOP;
 END

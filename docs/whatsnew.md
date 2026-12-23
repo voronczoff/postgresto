@@ -1,3 +1,67 @@
+2026-12-23
+Improvement \ Records: render large lists as rows enter the viewport; configure a view's page size or continuous scrolling. Export explicitly selected rows, or all matching rows when none are selected, and choose a separator when copying codes.
+
+Bugfix \ Trees: open records in a new tab using the table configured for their hierarchy level.
+
+2026-12-21
+Improvement \ History: open full record history and copy links from field history; follow record links from field information.
+
+2026-12-20
+Improvement \ View Configurator: analyze JSON fields using the current filters and sorting, sampling up to 1,000 records.
+
+Improvement \ History: show clearer indicators and details for changed values throughout the list, record details, and history views.
+
+Improvement \ Dates: copy timestamp details, including the raw value, from the tooltip.
+
+2026-12-19
+Improvement \ Filters: enable or disable the whole filter group while keeping its conditions, and use the value picker to build conditions.
+
+Improvement \ Records: automatically size columns across pages, resize them by dragging, and restore automatic sizing by double-clicking. Keep record actions available when the split pane is collapsed.
+
+Improvement \ Records: open table information in the server tables view and show field history only when the table has its own history.
+
+2026-12-18
+Feature \ Record details: connect form fields to their matching JSON keys on hover, including keys inside collapsed objects and in the JSON editor.
+
+Improvement \ Filters: improve the filter builder and value picker for searching and selecting values.
+
+2026-12-15
+Improvement \ Records: download selected records in parts, with progress based on the selection.
+
+2026-12-14
+Improvement \ Trees: show descendant statistics for collapsed and expanded nodes, with an option to hide them.
+
+2026-12-09
+Feature \ Records: configure lookup fields that open a searchable, filterable record picker in create and edit forms.
+
+2026-12-06
+Improvement \ Filters: use relative dates based on today, with a configurable offset.
+
+2026-12-02
+Feature \ Views: find saved views that are not linked to the menu or referenced by another view, and delete selected candidates.
+
+Improvement \ Filters: search distinct values on the server and load all unique values on demand when choosing a filter value.
+
+2026-12-01
+Bugfix \ Trees: load missing ancestors when opening a focused node outside the initial tree block.
+
+2026-11-29
+Feature \ View Configurator: set column colors and fonts, including conditional formatting rules.
+
+2026-11-26
+Improvement \ Global search: search by change period without entering a keyword, filter by table, and share the selected filters in the URL.
+
+2026-11-21
+Feature \ Network tools: run ping and traceroute through the API helper.
+
+2026-11-20
+Feature \ History: inspect individual field changes from record details and table cells, with previous values from history snapshots.
+
+Improvement \ Search results: navigate with the up and down arrow keys and resize the record details pane.
+
+2026-11-18
+Feature \ Records: support composite primary keys for record identity, selection, navigation, and history; see the Demo table for an example.
+
 2026-11-16
 Deployment \ Docker: add a prebuilt single-container image on Docker Hub at `voronczoff/postgresto`, for amd64 and arm64.
 

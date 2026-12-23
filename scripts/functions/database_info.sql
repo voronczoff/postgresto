@@ -41,7 +41,11 @@ BEGIN
         pss.shared_blk_write_time AS blk_write_time,
         pss.temp_blks_read,
         pss.temp_blks_written,
-        pss.query
+        CASE
+          WHEN char_length(pss.query) > 1000 THEN
+            left(pss.query, 1000) || '... ' || (char_length(pss.query) - 1000)::text || ' symbols more'
+          ELSE pss.query
+        END AS query
       FROM pg_stat_statements pss
       JOIN pg_database pd ON pss.dbid = pd.oid
       JOIN pg_roles pr ON pss.userid = pr.oid
@@ -102,7 +106,11 @@ BEGIN
           rows,
           round((100 * total_exec_time / NULLIF(sum(total_exec_time) OVER (), 0))::numeric, 2) AS pct_total,
           round((100.0 * shared_blks_hit / NULLIF(shared_blks_hit + shared_blks_read, 0))::numeric, 2) AS hit_pct,
-          query
+          CASE
+            WHEN char_length(query) > 1000 THEN
+              left(query, 1000) || '... ' || (char_length(query) - 1000)::text || ' symbols more'
+            ELSE query
+          END AS query
         FROM pg_stat_statements
         WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
           AND query NOT LIKE '%pg_stat_statements%'
@@ -121,7 +129,11 @@ BEGIN
           round(max_exec_time::numeric, 2) AS max_ms,
           round(total_exec_time::numeric, 2) AS total_ms,
           rows / GREATEST(calls, 1) AS rows_per_call,
-          query
+          CASE
+            WHEN char_length(query) > 1000 THEN
+              left(query, 1000) || '... ' || (char_length(query) - 1000)::text || ' symbols more'
+            ELSE query
+          END AS query
         FROM pg_stat_statements
         WHERE calls > 50
           AND query NOT LIKE '%pg_stat_statements%'
@@ -143,7 +155,11 @@ BEGIN
           (shared_blks_dirtied * 8192::bigint) AS write_to_cache,
           ((shared_blks_written + temp_blks_written) * 8192::bigint) AS write_to_disk,
           (temp_blks_written * 8192::bigint) AS temp_written,
-          query
+          CASE
+            WHEN char_length(query) > 1000 THEN
+              left(query, 1000) || '... ' || (char_length(query) - 1000)::text || ' symbols more'
+            ELSE query
+          END AS query
         FROM pg_stat_statements
         WHERE query NOT LIKE '%pg_stat_statements%'
         ORDER BY shared_blks_read + shared_blks_written + temp_blks_written DESC
@@ -159,7 +175,11 @@ BEGIN
           calls,
           round(mean_exec_time::numeric, 2) AS mean_ms,
           round(total_exec_time::numeric, 2) AS total_ms,
-          query
+          CASE
+            WHEN char_length(query) > 1000 THEN
+              left(query, 1000) || '... ' || (char_length(query) - 1000)::text || ' symbols more'
+            ELSE query
+          END AS query
         FROM pg_stat_statements
         WHERE query NOT LIKE '%pg_stat_statements%'
         ORDER BY calls DESC
@@ -175,7 +195,11 @@ BEGIN
           calls,
           round((100.0 * shared_blks_hit / NULLIF(shared_blks_hit + shared_blks_read, 0))::numeric, 2) AS hit_pct,
           (shared_blks_read * 8192::bigint) AS read_from_disk,
-          query
+          CASE
+            WHEN char_length(query) > 1000 THEN
+              left(query, 1000) || '... ' || (char_length(query) - 1000)::text || ' symbols more'
+            ELSE query
+          END AS query
         FROM pg_stat_statements
         WHERE calls > 50
           AND shared_blks_hit + shared_blks_read > 0
@@ -194,7 +218,11 @@ BEGIN
           (temp_blks_written * 8192::bigint) AS temp_written,
           (temp_blks_read * 8192::bigint) AS temp_read,
           round(mean_exec_time::numeric, 2) AS mean_ms,
-          query
+          CASE
+            WHEN char_length(query) > 1000 THEN
+              left(query, 1000) || '... ' || (char_length(query) - 1000)::text || ' symbols more'
+            ELSE query
+          END AS query
         FROM pg_stat_statements
         WHERE temp_blks_written > 0
           AND query NOT LIKE '%pg_stat_statements%'
@@ -615,6 +643,55 @@ SELECT jsonb_build_object(
     ) rows
   ),
   'tables', postgresto.database_info_tables(p_limit),
+  'files', (
+    SELECT coalesce(jsonb_agg(row_to_json(rows) ORDER BY rows.file_size_bytes DESC), '[]'::jsonb)
+    FROM (
+      SELECT * FROM (
+        SELECT
+          n.nspname AS schema_name,
+          c.relname AS relation_name,
+          coalesce(
+            index_ns.nspname || '.' || index_parent.relname,
+            toast_ns.nspname || '.' || toast_parent.relname
+          ) AS related_table,
+          CASE c.relkind
+            WHEN 'r' THEN 'table'
+            WHEN 'm' THEN 'materialized view'
+            WHEN 'i' THEN 'index'
+            WHEN 't' THEN 'TOAST table'
+            WHEN 'S' THEN 'sequence'
+            ELSE c.relkind::text
+          END AS relation_type,
+          pg_relation_filepath(c.oid) ||
+            CASE fork.file_fork
+              WHEN 'main' THEN ''
+              ELSE '_' || fork.file_fork
+            END AS file_path,
+          fork.file_fork,
+          pg_relation_size(c.oid, fork.file_fork) AS file_size_bytes,
+          ts.spcname AS tablespace
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        CROSS JOIN (VALUES ('main'::text), ('fsm'), ('vm'), ('init')) AS fork(file_fork)
+        LEFT JOIN pg_index ix ON ix.indexrelid = c.oid
+        LEFT JOIN pg_class index_parent ON index_parent.oid = ix.indrelid
+        LEFT JOIN pg_namespace index_ns ON index_ns.oid = index_parent.relnamespace
+        LEFT JOIN pg_class toast_parent ON toast_parent.reltoastrelid = c.oid
+        LEFT JOIN pg_namespace toast_ns ON toast_ns.oid = toast_parent.relnamespace
+        JOIN pg_database db ON db.datname = current_database()
+        LEFT JOIN pg_tablespace ts
+          ON ts.oid = coalesce(nullif(c.reltablespace, 0), db.dattablespace)
+        WHERE c.relkind IN ('r', 'm', 'i', 't', 'S')
+          AND n.nspname <> 'pg_catalog'
+          AND n.nspname <> 'information_schema'
+          AND n.nspname NOT LIKE 'pg_temp_%'
+          AND n.nspname NOT LIKE 'pg_toast_temp_%'
+      ) source_rows
+      WHERE file_size_bytes > 0
+      ORDER BY file_size_bytes DESC
+      LIMIT greatest(coalesce(p_limit, 100), 1)
+    ) rows
+  ),
   'version', (SELECT jsonb_build_object('version', version())::jsonb),
   'dead_tuples', (
     SELECT coalesce(jsonb_agg(row_to_json(rows) ORDER BY rows.n_dead_tup DESC), '[]'::jsonb)
@@ -710,7 +787,11 @@ SELECT jsonb_build_object(
             WHEN state = 'idle in transaction' THEN now() - xact_start  -- Time the open transaction has been held (possible lock/bloat risk)
             ELSE NULL                                                   -- Idle / other states: no meaningful duration
           END AS duration,  -- Computed: how long the backend has been busy or sitting in an open transaction
-          query,                  -- Text of the most recent/current query (truncated to track_activity_query_size, default 1024 bytes)
+          CASE
+            WHEN char_length(query) > 1000 THEN
+              left(query, 1000) || '... ' || (char_length(query) - 1000)::text || ' symbols more'
+            ELSE query
+          END AS query,            -- Cap server-info query text at 1000 characters
           datname,                -- Name of the database this backend is connected to
           usename,                -- Name of the user (role) logged into this backend
           application_name,       -- Name set by the client app (e.g. via connection string or SET application_name)
@@ -759,14 +840,22 @@ SELECT jsonb_build_object(
         blocking_queries AS (
           SELECT
             pid AS blocking_pid,
-            query AS blocking_query,
+            CASE
+              WHEN char_length(query) > 1000 THEN
+                left(query, 1000) || '... ' || (char_length(query) - 1000)::text || ' symbols more'
+              ELSE query
+            END AS blocking_query,
             application_name AS blocking_application_name
           FROM pg_stat_activity
         )
         SELECT
           a.query_start AS started_at,
           now() - a.query_start AS duration,
-          a.query,
+          CASE
+            WHEN char_length(a.query) > 1000 THEN
+              left(a.query, 1000) || '... ' || (char_length(a.query) - 1000)::text || ' symbols more'
+            ELSE a.query
+          END AS query,
           a.pid,
           a.usename,
           a.datname,

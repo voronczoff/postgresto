@@ -30,6 +30,8 @@ Open `http://localhost:7777/postgresto/`; PostgreSQL is exposed on port `54321`.
 
 Swagger UI is available at `http://localhost:7777/postgresto/swagger/` by default (`${VITE_BASE_PATH}/swagger` redirects to `${VITE_BASE_PATH}/swagger/`) and loads PostgREST's OpenAPI document from `${VITE_BASE_PATH:-/postgresto}/api`. For a remote deployment, set `PGRST_OPENAPI_SERVER_PROXY_URI` to the public API URL so Swagger's **Try it out** requests use the correct host and path.
 
+The .NET API helper is available at `${VITE_BASE_PATH:-/postgresto}/apihelper`. `POST /ping` sends configurable ICMP echo requests; `POST /traceroute` traces TTL-limited hops. `GET /ping` is a lightweight liveness check. In local development, `./launch.sh` starts the helper with Vite, or run it directly with `./start-apihelper.sh` (default port 5080).
+
 Use Swagger UI's schema dropdown to choose `postgresto` or any schema listed in `PGSCHEMAS`. Each selection loads that schema's OpenAPI document and sets the profile headers for **Try it out**, including writes and RPC calls. Restart the Swagger container after changing `PGSCHEMAS`.
 
 ## Features
@@ -44,6 +46,7 @@ Use Swagger UI's schema dropdown to choose `postgresto` or any schema listed in 
   
 - **Table views**
   - Browse records with pagination and quick search
+  - Support single-column and composite primary keys for record selection, navigation, and history
   - Filter builder pane
   - Inline field stats and bulk actions
   - Grid edit mode

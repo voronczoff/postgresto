@@ -10,7 +10,7 @@ VALUES (
     "view": "public.pg_stat_statements|Default",
     "label": "Pg Stat Statements",
     "parent": "system_tables",
-    "priority": 6
+    "priority": 7
   }
   $json$::jsonb
 )

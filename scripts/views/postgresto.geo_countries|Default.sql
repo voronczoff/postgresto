@@ -236,7 +236,7 @@ VALUES (
         "path": "translations",
         "type": "text",
         "locked": false,
-        "visible": true,
+        "visible": false,
         "orderList": 36
       },
       "currency_name": {
@@ -292,6 +292,7 @@ VALUES (
         "order": "asc"
       }
     ],
+    "pokeMenu": true,
     "rowcount": true,
     "selector": true
   }

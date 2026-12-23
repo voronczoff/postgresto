@@ -9,8 +9,8 @@ VALUES (
     "tree": {
       "levels": [
         {
-          "id": "id",
-          "name": "t",
+          "id": "pk",
+          "name": "l",
           "table": "demo",
           "parent": "p"
         }
@@ -21,20 +21,20 @@ VALUES (
     "table": "demo",
     "schema": "postgresto",
     "columns": {
+      "l": {
+        "path": "text",
+        "type": "text",
+        "locked": false,
+        "visible": true,
+        "orderList": 7
+      },
       "p": {
         "link": "demo",
         "path": "parent",
         "type": "text",
         "locked": false,
         "visible": true,
-        "orderList": 2
-      },
-      "t": {
-        "path": "text",
-        "type": "text",
-        "locked": false,
-        "visible": true,
-        "orderList": 3
+        "orderList": 5
       },
       "id": {
         "path": "id",
@@ -43,13 +43,38 @@ VALUES (
         "visible": true,
         "orderList": 1
       },
+      "pk": {
+        "path": "[fields[\"id\"], fields[\"id2\"], fields[\"id3\"]].filter(value => value != null && value !== \"\").join(\"|\")",
+        "type": "boolean",
+        "align": "center",
+        "locked": true,
+        "visible": true,
+        "orderList": 4,
+        "textColor": "#000000",
+        "outputFormat": "as is",
+        "backgroundColor": "#ffffff"
+      },
+      "id2": {
+        "path": "id2",
+        "type": "number",
+        "locked": true,
+        "visible": true,
+        "orderList": 2
+      },
+      "id3": {
+        "path": "id3",
+        "type": "boolean",
+        "locked": true,
+        "visible": true,
+        "orderList": 3
+      },
       "Path": {
         "path": "Path",
         "type": "tree-auto",
         "width": 280,
         "locked": false,
         "visible": false,
-        "orderList": 6
+        "orderList": 9
       },
       "Level": {
         "path": "Level",
@@ -57,18 +82,24 @@ VALUES (
         "width": 72,
         "locked": false,
         "visible": false,
-        "orderList": 5
+        "orderList": 8
+      },
+      "node key": {
+        "path": "String(fields.id ?? '') + '|' + String(fields.id2 ?? '') + '|' + String(fields.id3 ?? '')",
+        "type": "calculated",
+        "locked": true,
+        "visible": false,
+        "orderList": 10
       },
       "jsondata level": {
         "path": "jsondata->level",
         "type": "number",
         "locked": false,
         "visible": false,
-        "orderList": 4
+        "orderList": 6
       }
     },
     "filters": {
-      "filterPane": null,
       "quickSearch": "",
       "preliminaryFilter": []
     },
@@ -78,8 +109,10 @@ VALUES (
         "order": "asc"
       }
     ],
+    "pokeMenu": true,
     "rowcount": true,
-    "selector": true
+    "selector": true,
+    "pkOverride": "id|id2|id3"
   }
   $json$::jsonb
 )

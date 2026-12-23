@@ -77,10 +77,12 @@ BEGIN
   END IF;
 
   SELECT CASE WHEN pk_count = 1 THEN max(row_data ->> column_name)
-              ELSE jsonb_object_agg(column_name, row_data -> column_name)::text END
+              ELSE string_agg(row_data ->> column_name, '|' ORDER BY key_ordinality) END
   INTO old_source_id
   FROM (
-    SELECT attribute_def.attname AS column_name, old_row AS row_data
+    SELECT attribute_def.attname AS column_name,
+           key_def.ordinality AS key_ordinality,
+           old_row AS row_data
     FROM pg_index index_def
     JOIN unnest(index_def.indkey) WITH ORDINALITY AS key_def(attnum, ordinality) ON TRUE
     JOIN pg_attribute attribute_def
@@ -89,10 +91,12 @@ BEGIN
     WHERE index_def.indrelid = TG_RELID AND index_def.indisprimary
   ) primary_key;
   SELECT CASE WHEN pk_count = 1 THEN max(row_data ->> column_name)
-              ELSE jsonb_object_agg(column_name, row_data -> column_name)::text END
+              ELSE string_agg(row_data ->> column_name, '|' ORDER BY key_ordinality) END
   INTO new_source_id
   FROM (
-    SELECT attribute_def.attname AS column_name, new_row AS row_data
+    SELECT attribute_def.attname AS column_name,
+           key_def.ordinality AS key_ordinality,
+           new_row AS row_data
     FROM pg_index index_def
     JOIN unnest(index_def.indkey) WITH ORDINALITY AS key_def(attnum, ordinality) ON TRUE
     JOIN pg_attribute attribute_def

@@ -66,7 +66,7 @@ BEGIN
     /*
      * A history row must remain tied to the source row even when its
      * primary key is not named `id`. Keep the existing scalar format for
-     * single-column keys; serialize composite keys as a stable JSON value.
+     * single-column keys; join composite key values in primary-key order.
      */
     IF TG_OP = 'UPDATE' THEN
         SELECT
@@ -145,11 +145,12 @@ BEGIN
 
             SELECT CASE
                 WHEN count(*) = 1 THEN max(source_row ->> column_name)
-                ELSE jsonb_object_agg(column_name, source_row -> column_name)::text
+                ELSE string_agg(source_row ->> column_name, '|' ORDER BY key_ordinality)
             END
             INTO source_primary_key
             FROM (
-                SELECT attribute_def.attname AS column_name
+                SELECT attribute_def.attname AS column_name,
+                       key_def.ordinality AS key_ordinality
                 FROM pg_index index_def
                 JOIN unnest(index_def.indkey) WITH ORDINALITY
                     AS key_def(attnum, ordinality) ON TRUE
@@ -218,11 +219,12 @@ BEGIN
 
     SELECT CASE
         WHEN count(*) = 1 THEN max(source_row ->> column_name)
-        ELSE jsonb_object_agg(column_name, source_row -> column_name)::text
+        ELSE string_agg(source_row ->> column_name, '|' ORDER BY key_ordinality)
     END
     INTO source_primary_key
     FROM (
-        SELECT attribute_def.attname AS column_name
+        SELECT attribute_def.attname AS column_name,
+               key_def.ordinality AS key_ordinality
         FROM pg_index index_def
         JOIN unnest(index_def.indkey) WITH ORDINALITY
             AS key_def(attnum, ordinality) ON TRUE

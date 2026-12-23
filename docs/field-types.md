@@ -13,11 +13,18 @@ Set types in **View Configurator → Field Mapping** (or on a view’s `columns`
 | `boolean` | True/false controls and filters |
 | `json` | Object JSON; JsonViewer in the form |
 | `array` | Array JSON; JsonViewer in the form |
+| `lookup` | Record picker in create and edit forms |
 | `calculated` | Client-side JavaScript over the current row (see below) |
 
 Legacy labels are normalized (`varchar` → `text`, `int4` → `number`, `jsonb` → `json`, `calc` / `formula` → `calculated`, …).
 
 For ordinary columns, **Source** is a PostgREST path (`id`, `jsondata->>Name`, …). For `calculated`, Source is JavaScript (not sent to PostgREST; cannot filter/sort on the server).
+
+## Lookup fields
+
+In the table’s Default view, set **Type** to `lookup` and **Link** to the target table. Use `schema.table/key` to specify a schema and key, or `table/key` to use the source schema. Omit `/key` to use the target table’s primary key.
+
+The picker icon opens the target record grid with search and filters. Select a row to put its key into the form field, then save the form to apply the change.
 
 ## Calculated columns
 

@@ -1,4 +1,4 @@
-# Full stack: Postgres + Liquibase migrate + PostgREST + Swagger UI + nginx.
+# Full stack: Postgres + Liquibase migrate + PostgREST + API helper + Swagger UI + nginx.
 # Host ports: Postgres ${POSTGRES_PUBLIC_PORT:-54321}→5432, nginx 7777. Local Vite/PostgREST: ./launch.sh (uses .env PGPORT, usually 5432).
 # Build the UI first (`npm run build`) so ./dist is ready for the nginx volume.
 #
@@ -10,7 +10,7 @@ name: ${AppName:-postgresto}
 services:
 
   dbms:
-    image: postgres:${POSTGRES_VERSION:-18}
+    image: postgres:${POSTGRES_VERSION:-19}
     container_name: ${AppName:-postgresto}-dbms
     environment:
       POSTGRES_USER: ${PGUSER:-postgres}
@@ -63,10 +63,10 @@ services:
         condition: service_healthy
     restart: 'no'
 
-  api:
+  postgrest:
     # Scratch image — no /bin/sh; do not override entrypoint with a shell script.
     image: postgrest/postgrest:${POSTGREST_VERSION:-v16.4}
-    container_name: ${AppName:-postgresto}-api
+    container_name: ${AppName:-postgresto}-postgrest
     environment:
       PGRST_DB_URI: postgres://${PGUSER:-postgres}:${PGPASSWORD:-postgres}@${PGHOST:-dbms}:${PGPORT:-5432}/${PGDATABASE:-postgresto-local}
       PGRST_DB_SCHEMAS: postgresto,${PGSCHEMAS:-postgresto,docs,public}
@@ -88,6 +88,19 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  apihelper:
+    build:
+      context: ./api
+      dockerfile: Postgresto.ApiHelper/Dockerfile
+    container_name: ${AppName:-postgresto}-apihelper
+    environment:
+      ASPNETCORE_HTTP_PORTS: '8080'
+    expose:
+      - '8080'
+    cap_add:
+      - NET_RAW
+    restart: unless-stopped
+
   swagger:
     image: swaggerapi/swagger-ui:${SWAGGER_UI_VERSION:-latest}
     container_name: ${AppName:-postgresto}-swagger
@@ -98,7 +111,7 @@ services:
     volumes:
       - ./docker/swagger-schemas.sh:/docker-entrypoint.d/45-swagger-schemas.sh:ro
     depends_on:
-      - api
+      - postgrest
     restart: unless-stopped
 
   proxy:
@@ -116,7 +129,8 @@ services:
       - ./dist:/usr/share/nginx/html${VITE_BASE_PATH:-/postgresto}:ro
       - ./docker/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
     depends_on:
-      - api
+      - apihelper
+      - postgrest
       - swagger
     restart: unless-stopped
 

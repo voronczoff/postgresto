@@ -24,4 +24,4 @@ VALUES (
 ON CONFLICT (id) DO UPDATE SET
   jsondata = EXCLUDED.jsondata;
 
-SELECT * FROM postgresto.search_refresh();
+-- SELECT * FROM postgresto.search_refresh();

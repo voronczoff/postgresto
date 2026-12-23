@@ -28,16 +28,16 @@ VALUES (
         "type": "text",
         "orderList": 2
       },
-      "Indexed At": {
-        "path": "indexed_at",
-        "type": "datetime",
-        "orderList": 3
-      },
       "Table Link": {
         "path": "'/data/' + String(fields.Table || '').replace(/\\./g, '/')",
         "type": "calculated",
         "visible": false,
         "orderList": 5
+      },
+      "Updated At": {
+        "path": "updated_at",
+        "type": "datetime",
+        "orderList": 3
       },
       "Record Link": {
         "path": "'/data/' + String(fields.Table || '').replace(/\\./g, '/') + '/record/' + encodeURIComponent(String(fields.id ?? ''))",

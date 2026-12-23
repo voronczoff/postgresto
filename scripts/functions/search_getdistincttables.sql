@@ -22,8 +22,8 @@ BEGIN
          websearch_to_tsquery('russian', p_term) AS query
     WHERE s."index" @@ query
       AND (NULLIF(p_schema, '') IS NULL OR s."table" LIKE p_schema || '.%')
-      AND (p_from IS NULL OR s.indexed_at >= p_from)
-      AND (p_to IS NULL OR s.indexed_at <= p_to)
+      AND (p_from IS NULL OR s.updated_at >= p_from)
+      AND (p_to IS NULL OR s.updated_at <= p_to)
     GROUP BY s."table"
     ORDER BY hit_count DESC, s."table";
 END;

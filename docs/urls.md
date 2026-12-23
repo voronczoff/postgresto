@@ -175,7 +175,7 @@ API:  …/demo?select=…&or=(id.ilike.*acme*,jsondata->>Name.ilike.*acme*,…)
 
 ## URL length limitations
 
-List state (including filters) is written into the **browser** query string so bookmarks and reload keep the same rows. Large filter trees therefore grow both the SPA URL and the PostgREST GET URL.
+List state is normally written into the **browser** query string so bookmarks and reload keep the same rows. Large filter trees are stored in browser local storage and referenced by a short `filterRef` parameter. Such links can be reloaded in the same browser, but the filter is not available on another browser or device.
 
 Practical limits (nothing enforces these in the app today):
 
@@ -190,4 +190,4 @@ Practical limits (nothing enforces these in the app today):
 - Prefer saving a **view** (`?view=Name`) for stable, heavy filter/column setups instead of stuffing a huge **filter pane** into the URL. Put always-on constraints in **preliminary filter** so they do not inflate the address bar.
 - Deep nested `and=` / `or=` groups, long `in.(…)` lists, and wide quick-search expansions are the usual blow-ups.
 - The API URL can be **longer** than the SPA URL (extra `select=`, quick-search `or=`, **preliminary** filters) even when the address bar looks fine — failures may show up only on the network call.
-- There is no automatic switch to POST-RPC or filter truncation when the URL is too long; keep the pane compact or use a saved view.
+- Large conjunctive `in` filters on ID and text fields can be fetched in batches for tables with an `id` key. Other large filter shapes may still exceed the API URL limit; use a saved view to retain a reusable configuration.
